@@ -38,14 +38,13 @@
   </tr>
 </table>
 
-## Pure Offline Build vs Store Build
+## Build Variants
 
-Both flavors use the **same package name** `io.github.yutils.suishengji` so users can switch between them via in-place upgrade without losing data.
+The project uses a **single flavor** (no `store`/`pure` split): `assembleRelease` builds the one release APK directly.
 
-| Flavor | Build type | Permissions | Ads |
+| Variant | Task | Permissions | Ads |
 |---|---|---|---|
-| **`pure` (recommended for open-source users)** | `assemblePureRelease` | Declares `INTERNET` **only for GitHub update checks & APK downloads**; ASR itself never uses network | Zero ad slots |
-| **`store`** | `assembleStoreRelease` / `bundleStoreRelease` | Same `INTERNET` usage as `pure` (GitHub updates only); `AD_ID` removed | Uses `NoOpAdProvider` by default (no ads bundled/shown) |
+| **`release`** | `assembleRelease` / `bundleRelease` | Declares `INTERNET` **only for GitHub update checks & APK downloads**; ASR itself never uses network | `ENABLE_ADS=false`, uses `NoOpAdProvider` (zero ad SDKs bundled) |
 
 Even when ads are enabled in a custom fork, they only initialize **after explicit privacy policy consent**. Choosing "Decline (Offline Only)" on first launch never blocks any transcription feature.
 
@@ -86,11 +85,11 @@ The repository already includes the prebuilt ARM64 static engine library (`app/s
 ### Commands
 
 ```bash
-# Pure build variant (no ads; INTERNET is used only for GitHub update checks)
-./gradlew :app:assemblePureRelease
+# Release APK (no ads; INTERNET is used only for GitHub update checks)
+./gradlew :app:assembleRelease
 
-# Store APK (NoOp ad provider by default)
-./gradlew :app:assembleStoreRelease
+# AAB bundle
+./gradlew :app:bundleRelease
 
 # Unit tests + release builds staged into dist/
 bash scripts/build-release.sh

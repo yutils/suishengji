@@ -7,7 +7,7 @@
 - **默认分支**：`main`
 - **官网（GitHub Pages）**：https://yutils.github.io/suishengji/
 - **License**：Apache License 2.0（根目录 `LICENSE` 与第三方归属 `NOTICE`）
-- **包名（applicationId）**：`io.github.yutils.suishengji`（`store` 与 `pure` 两个 flavor 包名一致，签名相同时可直接覆盖安装并保留本地数据）
+- **包名（applicationId）**：`io.github.yutils.suishengji`（项目为单一构建变体，无 store / pure 之分）
 - **深链 Scheme**：`suishengji://`（例如 `suishengji://share`）
 
 ### 开启 GitHub Pages（只需操作一次）
@@ -54,8 +54,8 @@ speech-to-text, asr, offline-asr, android, chinese-asr, english-asr, tinyasr, zi
 3. **打包与上传附件**：
    - 执行 `bash scripts/build-release.sh`，脚本会先校验模型哈希、跑 JUnit 单测，再把最新 APK 收集到 `dist/` 并生成 `dist/SHA256SUMS.txt`。
    - 脚本只产出文件，**不会执行任何 git commit 或 git push**。
-   - 默认输出 APK 文件名格式为 `SuiShengJi_v{versionName}_{yyyyMMddHHmm}_release.apk`（`pure` 变体在整理到 `dist/` 后追加 `-pure.apk` 后缀）。
-   - 将 **`dist/SuiShengJi_v..._release.apk`**（推荐主包）上传到 Release 的 **Assets**，也可以把 `-pure.apk` 和 `SHA256SUMS.txt` 一起上传。
+   - 默认输出 APK 文件名格式为 `SuiShengJi_v{versionName}_{yyyyMMddHHmm}_release.apk`，脚本会将其整理复制到 `dist/`（同时生成 `SuiShengJi-release.aab` 与 `SHA256SUMS.txt`）。
+   - 将 **`dist/SuiShengJi_v..._release.apk`** 上传到 Release 的 **Assets**（建议只上传这一个 APK，App 内自动升级与官网下载按钮都会直接命中它），也可附上 `SHA256SUMS.txt`。
    - 如果用户手机安装的是旧签名包，覆盖安装前需确保签名一致（正式分发统一使用你自己的正式 keystore）。
 
 ## 五、GitHub Release 文案模板（首发 v0.0.1）
@@ -79,13 +79,13 @@ speech-to-text, asr, offline-asr, android, chinese-asr, english-asr, tinyasr, zi
 
 ### 下载与安装说明
 - 推荐下载 Assets 中的 **`SuiShengJi_v0.0.1_..._release.apk`**（标准包，约 83 MB，内置中英双模型，无广告）。
-- `*-pure.apk` 为同包名的纯净变体（同样不接入广告 SDK，同样保留联网检查 GitHub 更新的能力）。两种包名均为 `io.github.yutils.suishengji`，签名一致时可直接覆盖安装。
+- 本版本为单一构建变体：不接入广告 SDK，联网仅用于 GitHub 更新检查。包名为 `io.github.yutils.suishengji`。
 - **关于网络权限**：App 声明 `INTERNET` 权限仅用于检查 GitHub 新版本和下载安装包；语音识别、二遍精修、导出与海报均在本地离线完成，关闭网络权限后核心功能照常可用。
 - 最低系统要求：Android 8.0（API 26）及以上，ARM64（arm64-v8a）设备。
 
 ### 哈希校验与源码
 - `SHA256SUMS.txt` 为发布附件的 SHA-256 校验值。
-- 完整源码见本仓库（Apache-2.0），执行 `./gradlew :app:assembleStoreRelease` 可自行编译。
+- 完整源码见本仓库（Apache-2.0），执行 `./gradlew :app:assembleRelease` 可自行编译。
 ```
 
 ## 六、提交与推送
@@ -104,4 +104,4 @@ git push origin main
 ## 七、未来渠道扩展（暂缓事项）
 
 - **国内应用商店与软著/备案**：当前阶段纯开源直发，暂不办理。未来若上架，再补充软著、工信部 APP 备案号（填入 `BEIAN_NUMBER`）并决定广告策略。
-- **F-Droid**：`pure` 构建不含任何商业闭源广告 SDK；网络访问仅指向 GitHub 开源仓库自身的更新接口。未来如提交 F-Droid 收录，在元数据 `metadata/io.github.yutils.suishengji.yml` 中声明准确的权限与网络用途说明即可。
+- **F-Droid**：本构建不含任何商业闭源广告 SDK；网络访问仅指向 GitHub 开源仓库自身的更新接口。未来如提交 F-Droid 收录，在元数据 `metadata/io.github.yutils.suishengji.yml` 中声明准确的权限与网络用途说明即可。

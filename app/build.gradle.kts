@@ -7,7 +7,6 @@ plugins {
 
 android {
     namespace = "io.github.yutils.suishengji"
-    compileSdk = 37
     ndkVersion = "27.0.12077973"
     compileSdk {
         version = release(37) {
@@ -42,20 +41,8 @@ android {
         manifestPlaceholders["deepLinkScheme"] = "suishengji"
         buildConfigField("String", "GITHUB_RELEASES_API", "\"https://api.github.com/repos/yutils/suishengji/releases\"")
         buildConfigField("String", "GITHUB_REPO_URL", "\"https://github.com/yutils/suishengji\"")
-    }
-
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("store") {
-            dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_ADS", "false")
-            manifestPlaceholders["deepLinkScheme"] = "suishengji"
-        }
-        create("pure") {
-            dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_ADS", "false")
-            manifestPlaceholders["deepLinkScheme"] = "suishengji"
-        }
+        // 开源直发阶段不接入广告 SDK，仅保留接口开关，默认关闭
+        buildConfigField("boolean", "ENABLE_ADS", "false")
     }
 
     buildTypes {

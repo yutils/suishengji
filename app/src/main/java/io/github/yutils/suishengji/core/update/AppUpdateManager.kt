@@ -172,11 +172,11 @@ class AppUpdateManager(
     private fun pickPreferredApk(apks: List<ReleaseAsset>): ReleaseAsset? {
         if (apks.isEmpty()) return null
         if (apks.size == 1) return apks.first()
-        // Match user's APK naming pattern (contains flavor if any, and release builds preferred)
-        val flavor = BuildConfig.FLAVOR.lowercase()
-        return apks.firstOrNull { it.name.lowercase().contains(flavor) && it.name.lowercase().endsWith("release.apk") }
-            ?: apks.firstOrNull { it.name.lowercase().contains(flavor) }
-            ?: apks.firstOrNull { it.name.lowercase().contains("release") }
+        // 单一 flavor 后优先挑正式 release APK，兼容排除历史 Release 上遗留的 -pure / debug 附件
+        return apks.firstOrNull {
+            val n = it.name.lowercase()
+            n.endsWith("release.apk") && !n.contains("pure") && !n.contains("debug")
+        } ?: apks.firstOrNull { it.name.lowercase().contains("release") }
             ?: apks.first()
     }
 

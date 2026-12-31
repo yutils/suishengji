@@ -75,7 +75,7 @@ val adManager = AdManager(context, settingsStore, provider = ExternalAdProvider(
 
 ### 步骤 5：权限收紧与 Manifest 合并审计
 
-接入后构建合并后的 Manifest（`app/build/intermediates/merged_manifests/storeRelease/.../AndroidManifest.xml`），确认：
+接入后构建合并后的 Manifest（`app/build/intermediates/merged_manifests/release/.../AndroidManifest.xml`），确认：
 - 广告 SDK 带入的 `REQUEST_INSTALL_PACKAGES`、`READ_PHONE_STATE`、`ACCESS_FINE_LOCATION`、`QUERY_ALL_PACKAGES` 等非必要权限，在 `app/src/main/AndroidManifest.xml` 中用 `tools:node="remove"` 移除（以不影响广告合规展示为前提，具体参考广告平台官方权限裁剪文档）。
 - 默认不启用 `com.google.android.gms.permission.AD_ID`（当前 `src/store/AndroidManifest.xml` 已用 `tools:node="remove"` 主动移除；如果以后开启个性化广告或 AdMob 要求，需移除该 remove 节点并在商店表单如实申报）。
 - `pure` flavor（`app/src/pure/AndroidManifest.xml`）已强制移除 `INTERNET`，且 `pure` 构建 `ENABLE_ADS=false`，继续保持零广告联网。

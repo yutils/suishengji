@@ -1,4 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- pure flavor：不接入任何广告 SDK；保留 INTERNET 仅用于检查与下载 GitHub 新版本更新 -->
-</manifest>

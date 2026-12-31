@@ -768,7 +768,7 @@ fun AboutScreen() {
 
     fun diagnosticText(): String = buildString {
         appendLine(L10n.t("=== 随声记诊断信息（不含任何转写正文） ==="))
-        appendLine(L10n.t("App 版本: {0} ({1})", BuildConfig.VERSION_NAME, if (BuildConfig.ENABLE_ADS) "store" else "pure"))
+        appendLine(L10n.t("App 版本: {0}", BuildConfig.VERSION_NAME))
         appendLine(L10n.t("设备型号: {0} {1} ({2})", Build.MANUFACTURER, Build.MODEL, Build.DEVICE))
         appendLine(L10n.t("系统版本: Android {0} (API {1})", Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
         appendLine("CPU ABI: ${Build.SUPPORTED_ABIS.joinToString(",")}")

@@ -134,29 +134,27 @@
 ### 命令行构建
 
 ```bash
-# 纯净无广告构建变体（推荐开源用户；与 store 一样仅联网检查 GitHub 更新）
-./gradlew :app:assemblePureRelease
+# 正式签名 Release APK（当前阶段无广告，默认 NoOpAdProvider）
+./gradlew :app:assembleRelease
 
-# 商店版 Release（默认同样使用 NoOpAdProvider，不展示广告）
-./gradlew :app:assembleStoreRelease
-
-# Google Play AAB
-./gradlew :app:bundleStoreRelease
+# AAB 应用包
+./gradlew :app:bundleRelease
 
 # 一键脚本：自动先校验 5 个内置模型的 SHA-256，再跑 JUnit 单测并打包到 dist/
 bash scripts/build-release.sh
 ```
-Windows 下可运行 `gradlew.bat`，或在 PowerShell/Git Bash 中执行 `./gradlew.bat :app:assemblePureRelease`。
+Windows 下可运行 `gradlew.bat`，或在 PowerShell/Git Bash 中执行 `./gradlew.bat :app:assembleRelease`。
 
-### 两个 Flavor 的区别（重要设计）
+### 单一构建变体说明
 
-| 对比项 | `store`（商店版） | `pure`（纯离线开源版） |
-|---|---|---|
-| `applicationId` | **`io.github.yutils.suishengji`** | **`io.github.yutils.suishengji`**（故意保持一致） |
-| 包名为何一致 | 国内 App 备案、软著、广告 AppID 都与包名绑定；用户从 GitHub 下载纯离线版后若换商店版，**无需卸载即可覆盖安装且数据保留** | 同左 |
-| 网络权限 | 声明 `INTERNET` / `ACCESS_NETWORK_STATE`（仅用于 GitHub 更新检查与下载），已移除 `AD_ID` | 声明 `INTERNET` / `ACCESS_NETWORK_STATE`（仅用于 GitHub 更新检查与下载） |
-| 广告接口 | 当前开源阶段 `ENABLE_ADS=false`，不展示广告 | `ENABLE_ADS=false`，零广告位展示 |
-| 当前定位 | 预留未来商店分发形态（当前同样无广告） | 当前 GitHub 开源直发推荐包（无广告） |
+当前项目已合并为**单一 flavor**（无 `store` / `pure` 之分），`assembleRelease` 打出的就是唯一的正式分发 APK：
+
+| 项目 | 说明 |
+|---|---|
+| `applicationId` | **`io.github.yutils.suishengji`** |
+| 广告接口 | `BuildConfig.ENABLE_ADS = false`，使用 `NoOpAdProvider`，零广告 SDK、零广告位展示 |
+| 网络权限 | 声明 `INTERNET` / `ACCESS_NETWORK_STATE`（仅用于 GitHub 更新检查与安装包下载），核心识别 100% 离线 |
+| 单元测试任务 | `./gradlew :app:testDebugUnitTest` |
 
 ### Release 签名规则
 
@@ -217,4 +215,4 @@ Windows 下可运行 `gradlew.bat`，或在 PowerShell/Git Bash 中执行 `./gra
 
 如果你喜欢这个项目，欢迎在 GitHub 点一个 **Star ⭐**（https://github.com/yutils/suishengji），帮助更多注重隐私的用户发现它！
 - 提交 Bug / 建议：请附「我的 → 关于与开源合规 → 复制诊断信息」（仅含机型、系统、内存与引擎版本，**绝不包含转写正文**）并提交到 [Issues](https://github.com/yutils/suishengji/issues)。
-- 欢迎提交 Pull Request。修改核心逻辑后请运行 `./gradlew :app:testStoreDebugUnitTest` 确保单元测试通过。
+- 欢迎提交 Pull Request。修改核心逻辑后请运行 `./gradlew :app:testDebugUnitTest` 确保单元测试通过。

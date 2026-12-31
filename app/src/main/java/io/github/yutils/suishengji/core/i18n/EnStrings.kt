@@ -775,7 +775,7 @@ internal object EnStrings {
         "已清空全部转写数据与音频文件" to "All transcripts and audio files have been deleted",
         "永久删除" to "Delete Permanently",
         "=== 随声记诊断信息（不含任何转写正文） ===" to "=== SuiShengJi Diagnostics (no transcript text) ===",
-        "App 版本: {0} ({1})" to "App version: {0} ({1})",
+        "App 版本: {0}" to "App version: {0}",
         "设备型号: {0} {1} ({2})" to "Device: {0} {1} ({2})",
         "系统版本: Android {0} (API {1})" to "OS: Android {0} (API {1})",
         "内存状况: {0}" to "Memory: {0}",

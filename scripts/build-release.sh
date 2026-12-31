@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds unit-tested release APKs + AAB and stages them into dist/.
+# Builds unit-tested release APK + AAB and stages them into dist/.
 # Note: does not commit or push anything to GitHub.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,7 +12,7 @@ fi
 
 python scripts/verify-model-assets.py || python3 scripts/verify-model-assets.py
 
-./gradlew.bat :app:testStoreDebugUnitTest :app:assembleStoreRelease :app:assemblePureRelease :app:bundleStoreRelease
+./gradlew.bat :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
 
 mkdir -p dist
 # Clean previous staged artifacts

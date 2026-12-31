@@ -1258,9 +1258,9 @@ cd suishengji
 python scripts/verify-model-assets.py
 
 # 构建正式版（APK 输出在 app/build/outputs/apk/ 下）
-./gradlew assembleStoreRelease
+./gradlew assembleRelease
 # Windows PowerShell:
-# .\gradlew.bat assembleStoreRelease</pre>
+# .\gradlew.bat assembleRelease</pre>
         </div>
         <div class="note-strip" style="margin-top:14px" data-zh="<strong>环境要求：</strong>JDK 17+（AGP 9 环境可用 JDK 25）· Android SDK 35 / Build-Tools 35 · NDK 27.0.12077973 · CMake 3.22.1。仓库无本地 jks 时 Release 自动回退 debug 签名，保证任何人 clone 后都能直接编出包。" data-en="<strong>Requirements:</strong> JDK 17+ (JDK 25 works with AGP 9) · Android SDK 35 · NDK 27.0.12077973 · CMake 3.22.1. Without a local keystore, Release builds fall back to debug signing so anyone can build out of the box."><strong>环境要求：</strong>JDK 17+（AGP 9 环境可用 JDK 25）· Android SDK 35 / Build-Tools 35 · NDK 27.0.12077973 · CMake 3.22.1。仓库无本地 jks 时 Release 自动回退 debug 签名，保证任何人 clone 后都能直接编出包。</div>
       </div>

@@ -11,6 +11,7 @@
 >    - 下载安装：App 内流式下载（进度百分比、MB 显示、支持取消），完成后通过 FileProvider 调起系统安装器；Android 8+ 无「安装未知应用」权限时弹窗引导跳系统设置，开启返回后 `ON_RESUME` 自动继续安装；若 Release 无 APK 附件则引导打开浏览器下载。
 >    - 网络权限调整：为支持更新检查，主 Manifest 统一声明 `INTERNET` / `ACCESS_NETWORK_STATE` / `REQUEST_INSTALL_PACKAGES`（`pure` 不再移除 `INTERNET`），隐私政策中英文及内置全文已同步更新；核心识别仍 100% 离线。
 > 5. **临时文件管理**：所有临时脚本、测试服务器、mock 截图统一放在根目录 **`temp/`** 文件夹内（`.gitignore` 已排除 `temp/`），不进入版本库。
+> 6. **单一 Flavor 合并**：后续修订已彻底移除 `store` / `pure` 双 flavor（连同 `app/src/store`、`app/src/pure` 目录），`ENABLE_ADS=false` 与 `deepLinkScheme` 移入 `defaultConfig`。Gradle 构建任务统一为 `:app:assembleRelease`、`:app:bundleRelease`、`:app:testDebugUnitTest`；`BuildConfig.FLAVOR` 不再使用。下文历史草案中涉及双 flavor 的描述均以本条为准。
 
 ---
 
