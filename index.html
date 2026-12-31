@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>随声记 SuiShengJi — 本地离线中英语音转文字 | Open-Source Offline ASR for Android</title>
+<meta name="description" content="随声记 SuiShengJi：基于 TinyASR INT4 的 100% 本地离线中英文语音转文字 Android 开源 App。流式出字 + 二遍精修、词级时间戳、SRT 字幕导出、热词偏置，无注册零上传，Apache-2.0 开源。">
+<meta name="keywords" content="随声记,SuiShengJi,语音转文字,离线语音识别,TinyASR,Android 开源,中文语音识别,英文语音识别,字幕导出,SRT,离线转写">
+<meta property="og:title" content="随声记 SuiShengJi — 开口成文，隐私不出手机">
+<meta property="og:description" content="100% 本地离线 · 中英双模型 · 流式 + 二遍精修 · 词级时间戳 · Apache-2.0 开源免费">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/yutils/suishengji/main/docs/assets/feature_graphic_1024x500.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d9488'/%3E%3Cg stroke='%235eead4' stroke-width='5' stroke-linecap='round'%3E%3Cline x1='16' y1='26' x2='16' y2='38'/%3E%3Cline x1='25' y1='18' x2='25' y2='46'/%3E%3Cline x1='34' y1='12' x2='34' y2='52'/%3E%3Cline x1='43' y1='21' x2='43' y2='43'/%3E%3Cline x1='51' y1='27' x2='51' y2='37'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #060e11;
+  --bg-soft: #0a171c;
+  --bg-card: rgba(15, 32, 38, 0.72);
+  --bg-card-solid: #0e1e24;
+  --border: rgba(94, 234, 212, 0.13);
+  --border-strong: rgba(94, 234, 212, 0.32);
+  --mint: #5eead4;
+  --mint-bright: #2dd4bf;
+  --teal: #14b8a6;
+  --cyan: #38bdf8;
+  --violet: #a78bfa;
+  --amber: #fbbf24;
+  --text: #ecfeff;
+  --text-2: #a7c4c7;
+  --text-3: #6f9196;
+  --radius: 20px;
+  --maxw: 1200px;
+  --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgba(45, 212, 191, .3); color: #fff; }
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; display: block; }
+code, .mono { font-family: var(--mono); }
+
+/* ambient background */
+.bg-stage {
+  position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(900px 560px at 78% -5%, rgba(20, 184, 166, .20), transparent 65%),
+    radial-gradient(760px 520px at 8% 12%, rgba(56, 189, 248, .10), transparent 65%),
+    radial-gradient(900px 700px at 50% 45%, rgba(13, 148, 136, .07), transparent 70%),
+    var(--bg);
+}
+.bg-grid {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(94, 234, 212, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(94, 234, 212, .035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 90% 60% at 50% 20%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 20%, #000 30%, transparent 100%);
+}
+#scroll-progress {
+  position: fixed; top: 0; left: 0; height: 2px; width: 0%;
+  background: linear-gradient(90deg, var(--teal), var(--mint), var(--cyan));
+  z-index: 200; transition: width .08s linear;
+}
+
+/* nav */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  background: rgba(6, 14, 17, .72);
+  border-bottom: 1px solid rgba(94, 234, 212, .09);
+}
+.nav-inner {
+  max-width: var(--maxw); margin: 0 auto; padding: 14px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+}
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 18px; letter-spacing: .3px; }
+.brand-logo {
+  width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+  background: linear-gradient(145deg, #14b8a6, #0f766e);
+  box-shadow: 0 0 24px rgba(45, 212, 191, .35);
+  display: flex; align-items: center; justify-content: center;
+}
+.brand-sub { color: var(--text-3); font-weight: 500; font-size: 13px; margin-left: 4px; }
+.nav-links { display: flex; align-items: center; gap: 28px; font-size: 14px; color: var(--text-2); }
+.nav-links a:hover { color: var(--mint); }
+.nav-right { display: flex; align-items: center; gap: 10px; }
+.pill-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--border); background: rgba(15, 32, 38, .6); color: var(--text-2);
+  transition: all .2s ease; cursor: pointer;
+}
+.pill-btn:hover { border-color: var(--border-strong); color: var(--mint); background: rgba(20, 184, 166, .1); }
+.gh-btn { border-color: rgba(255,255,255,.14); color: var(--text); }
+.lang-toggle { min-width: 62px; justify-content: center; font-family: var(--mono); }
+
+/* layout */
+.container { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+section { position: relative; }
+.section-pad { padding: 96px 0; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase;
+  color: var(--mint); padding: 5px 12px; border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, .22); background: rgba(20, 184, 166, .08);
+  margin-bottom: 18px;
+}
+.sec-title { font-size: clamp(28px, 4vw, 42px); font-weight: 800; letter-spacing: -.5px; line-height: 1.25; margin-bottom: 14px; }
+.sec-desc { color: var(--text-2); font-size: 16px; max-width: 760px; margin-bottom: 44px; }
+
+/* hero */
+.hero { padding: 152px 0 84px; position: relative; }
+.hero-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; }
+.hero-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.badge {
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border);
+  background: rgba(15, 32, 38, .7); display: inline-flex; align-items: center; gap: 6px;
+}
+.badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+.hero h1 {
+  font-size: clamp(38px, 5.4vw, 64px); font-weight: 900; line-height: 1.12; letter-spacing: -1.5px;
+  margin-bottom: 20px;
+}
+.grad-text {
+  background: linear-gradient(105deg, #99f6e4 0%, #2dd4bf 42%, #38bdf8 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-sub { font-size: 17px; color: var(--text-2); max-width: 600px; margin-bottom: 28px; line-height: 1.8; }
+.hero-sub strong { color: var(--text); font-weight: 600; }
+.hero-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 34px; }
+.hero-pills span {
+  font-size: 13px; color: #ccfbf1; background: rgba(20, 184, 166, .10);
+  border: 1px solid rgba(45, 212, 191, .2); padding: 6px 13px; border-radius: 999px;
+}
+.cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 16px; }
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 12px;
+  padding: 15px 28px; border-radius: 15px; font-size: 17px; font-weight: 800; color: #032b27;
+  background: linear-gradient(135deg, #6ee7b7, #2dd4bf 55%, #22d3ee);
+  box-shadow: 0 12px 38px -8px rgba(45, 212, 191, .55), inset 0 1px 0 rgba(255,255,255,.5);
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease; cursor: pointer; border: none;
+}
+.btn-primary:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 18px 46px -8px rgba(45, 212, 191, .68); }
+.btn-primary svg { flex-shrink: 0; }
+.btn-secondary {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 15px 24px; border-radius: 15px; font-size: 16px; font-weight: 700; color: var(--text);
+  background: rgba(15, 32, 38, .85); border: 1px solid rgba(255,255,255,.14);
+  transition: all .2s ease;
+}
+.btn-secondary:hover { border-color: var(--border-strong); background: rgba(20, 184, 166, .12); transform: translateY(-2px); }
+.download-meta { font-size: 13px; color: var(--text-3); min-height: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.download-meta a { color: var(--mint); text-decoration: underline; text-underline-offset: 3px; }
+.hero-aux { margin-top: 26px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.qr-card {
+  display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px;
+  border-radius: 16px; border: 1px solid var(--border); background: rgba(15, 32, 38, .65);
+}
+.qr-box { width: 74px; height: 74px; border-radius: 10px; background: #fff; padding: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.qr-box img { width: 100%; height: 100%; image-rendering: pixelated; }
+.qr-text { font-size: 12px; color: var(--text-2); line-height: 1.5; }
+.text-link { font-size: 14px; color: var(--mint); display: inline-flex; align-items: center; gap: 6px; }
+.text-link:hover { text-decoration: underline; }
+
+/* hero phones */
+.hero-visual { position: relative; height: 620px; display: flex; justify-content: center; align-items: center; }
+.aurora-orb {
+  position: absolute; width: 440px; height: 440px; border-radius: 50%;
+  background: conic-gradient(from 120deg, rgba(20,184,166,.45), rgba(56,189,248,.28), rgba(167,139,250,.2), rgba(20,184,166,.45));
+  filter: blur(75px); opacity: .7; animation: orbSpin 18s linear infinite;
+}
+@keyframes orbSpin { to { transform: rotate(360deg); } }
+.phone {
+  position: relative; width: 264px; border-radius: 38px; padding: 10px;
+  background: linear-gradient(160deg, #2b3f45, #101c20 40%, #1c3036);
+  box-shadow: 0 32px 80px -20px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.12), inset 0 0 0 1.5px rgba(255,255,255,.06);
+}
+.phone-screen { border-radius: 29px; overflow: hidden; background: #0a1114; position: relative; }
+.phone-screen img { width: 100%; height: auto; }
+.phone-notch {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+  width: 68px; height: 18px; border-radius: 999px; background: rgba(4, 10, 12, .88); z-index: 2;
+  border: 1px solid rgba(255,255,255,.06);
+}
+.phone-main { z-index: 3; transform: translateX(-12px); transition: transform .4s ease; }
+.phone-main:hover { transform: translateX(-12px) translateY(-8px); }
+.phone-side {
+  position: absolute; right: -4px; top: 90px; width: 214px; z-index: 2; opacity: .92;
+  transform: rotate(6deg); filter: brightness(.85); transition: all .4s ease;
+}
+.phone-side:hover { transform: rotate(2deg) translateY(-6px); opacity: 1; filter: brightness(1); z-index: 4; }
+.float-chip {
+  position: absolute; z-index: 5; padding: 11px 15px; border-radius: 14px;
+  background: rgba(11, 26, 31, .88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(94, 234, 212, .25); box-shadow: 0 14px 34px rgba(0,0,0,.45);
+  animation: floatY 5.5s ease-in-out infinite;
+}
+.float-chip .k { font-family: var(--mono); font-size: 20px; font-weight: 800; color: var(--mint); line-height: 1.2; }
+.float-chip .v { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+.fc-1 { top: 36px; left: -8px; animation-delay: -1s; }
+.fc-2 { bottom: 92px; left: -26px; animation-delay: -3s; }
+.fc-3 { top: 300px; right: -18px; animation-delay: -2s; }
+@keyframes floatY { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+
+/* metrics strip */
+.metrics { padding: 12px 0 30px; }
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
+  padding: 28px; border-radius: 24px; border: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(15, 34, 40, .8), rgba(10, 23, 28, .8));
+}
+.metric { text-align: center; padding: 6px 12px; position: relative; }
+.metric + .metric::before { content: ""; position: absolute; left: 0; top: 14%; height: 72%; width: 1px; background: var(--border); }
+.metric .num { font-family: var(--mono); font-size: clamp(26px, 3.2vw, 38px); font-weight: 800; color: var(--mint); letter-spacing: -1px; }
+.metric .label { font-size: 14px; font-weight: 600; margin-top: 4px; }
+.metric .sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+
+/* features */
+.feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.feat-card {
+  position: relative; padding: 28px 26px; border-radius: var(--radius);
+  background: var(--bg-card); border: 1px solid var(--border);
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; overflow: hidden;
+}
+.feat-card::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s ease;
+  background: radial-gradient(380px 200px at 20% 0%, rgba(45, 212, 191, .12), transparent 70%);
+}
+.feat-card:hover { transform: translateY(-4px); border-color: var(--border-strong); box-shadow: 0 20px 50px -20px rgba(0,0,0,.7); }
+.feat-card:hover::after { opacity: 1; }
+.feat-icon {
+  width: 46px; height: 46px; border-radius: 13px; margin-bottom: 18px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(20, 184, 166, .13); border: 1px solid rgba(94, 234, 212, .22); color: var(--mint);
+}
+.feat-card h3 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+.feat-card p { font-size: 14px; color: var(--text-2); line-height: 1.75; }
+.feat-tag { display: inline-block; margin-top: 14px; font-family: var(--mono); font-size: 11px; color: var(--mint); background: rgba(20,184,166,.1); padding: 3px 9px; border-radius: 6px; }
+
+/* showcase */
+.showcase-scroll {
+  display: flex; gap: 26px; overflow-x: auto; padding: 10px 4px 26px;
+  scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: rgba(94,234,212,.3) transparent;
+}
+.shot-item { flex: 0 0 236px; scroll-snap-align: start; text-align: center; }
+.shot-item .phone { width: 236px; border-radius: 34px; padding: 8px; margin: 0 auto; }
+.shot-item .phone-screen { border-radius: 26px; }
+.shot-cap { margin-top: 16px; font-size: 14px; font-weight: 600; color: var(--text); }
+.shot-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+
+/* architecture */
+.arch-shell {
+  border-radius: 26px; border: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(11, 24, 29, .92), rgba(7, 16, 20, .96));
+  padding: 26px; position: relative; overflow: hidden;
+  box-shadow: 0 30px 80px -30px rgba(0,0,0,.8);
+}
+.arch-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid rgba(94, 234, 212, .1);
+}
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-2); }
+.legend-item { display: inline-flex; align-items: center; gap: 7px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+.diagram-scroll { overflow-x: auto; padding-bottom: 6px; }
+.diagram-scroll svg { width: 100%; height: auto; display: block; min-width: 960px; }
+.scroll-hint { display: none; font-size: 12px; color: var(--text-3); margin-top: 8px; }
+
+/* SVG diagram common */
+.dg-title { font-family: var(--sans); font-weight: 700; fill: #ecfeff; }
+.dg-sub { font-family: var(--sans); fill: #9fc2c6; }
+.dg-mono { font-family: "JetBrains Mono", Consolas, monospace; fill: #5eead4; }
+.dg-layer-tag { font-family: "JetBrains Mono", Consolas, monospace; font-weight: 700; fill: #5eead4; }
+.flow-line {
+  stroke-dasharray: 6 5;
+  animation: dashFlow 1.4s linear infinite;
+}
+@keyframes dashFlow { to { stroke-dashoffset: -22; } }
+.arch-node { transition: filter .2s ease, transform .2s ease; }
+.arch-node:hover { filter: brightness(1.22); }
+
+.arch-subgrid { display: grid; grid-template-columns: 1fr; gap: 26px; margin-top: 26px; }
+.note-strip {
+  margin-top: 18px; padding: 14px 18px; border-radius: 14px; font-size: 13px; color: var(--text-2);
+  background: rgba(20, 184, 166, .06); border: 1px solid rgba(94, 234, 212, .14);
+}
+.note-strip strong { color: var(--mint); }
+
+.duo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 26px; }
+.panel-card {
+  padding: 26px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-card);
+}
+.panel-card h3 { font-size: 18px; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+.ver-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+.ver-table th, .ver-table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid rgba(94,234,212,.1); }
+.ver-table th { color: var(--text-3); font-weight: 600; font-size: 12px; }
+.ver-table td:first-child { font-family: var(--mono); color: var(--mint); }
+
+/* benchmarks */
+.bench-wrap { border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; background: var(--bg-card); overflow-x: auto; }
+table.bench { width: 100%; border-collapse: collapse; min-width: 720px; font-size: 14px; }
+table.bench th { text-align: left; padding: 16px 20px; background: rgba(20, 184, 166, .08); color: var(--mint); font-weight: 700; font-size: 13px; }
+table.bench td { padding: 15px 20px; border-top: 1px solid rgba(94,234,212,.09); color: var(--text-2); }
+table.bench td strong { color: var(--text); }
+.hl { color: var(--mint); font-weight: 700; font-family: var(--mono); }
+
+/* build / open source */
+.os-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+.code-box {
+  background: #050c0f; border: 1px solid rgba(94, 234, 212, .16); border-radius: 16px; overflow: hidden;
+}
+.code-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 16px; border-bottom: 1px solid rgba(94,234,212,.1); font-size: 12px; color: var(--text-3); font-family: var(--mono);
+}
+.copy-btn { background: none; border: 1px solid rgba(94,234,212,.2); color: var(--mint); font-size: 11px; padding: 3px 10px; border-radius: 6px; cursor: pointer; }
+.copy-btn:hover { background: rgba(20,184,166,.12); }
+pre { padding: 18px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.8; color: #ccfbf1; }
+.lic-list { list-style: none; display: grid; gap: 11px; }
+.lic-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: var(--text-2); padding: 10px 14px; border-radius: 11px; background: rgba(15,32,38,.7); border: 1px solid rgba(94,234,212,.1); }
+.lic-badge { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(45,212,191,.12); color: var(--mint); white-space: nowrap; }
+
+/* CTA banner */
+.cta-banner {
+  position: relative; overflow: hidden; border-radius: 30px; padding: 56px 44px; text-align: center;
+  border: 1px solid rgba(94, 234, 212, .28);
+  background:
+    radial-gradient(600px 300px at 20% 20%, rgba(45, 212, 191, .24), transparent 70%),
+    radial-gradient(500px 300px at 85% 80%, rgba(56, 189, 248, .18), transparent 70%),
+    linear-gradient(160deg, #0d262b, #09181d);
+  box-shadow: 0 30px 80px -30px rgba(20, 184, 166, .35);
+}
+.cta-banner h2 { font-size: clamp(26px, 3.8vw, 40px); font-weight: 800; margin-bottom: 12px; }
+.cta-banner p { color: var(--text-2); max-width: 620px; margin: 0 auto 30px; font-size: 16px; }
+.cta-banner .cta-row { justify-content: center; margin-bottom: 0; }
+
+/* footer */
+footer { border-top: 1px solid rgba(94,234,212,.1); padding: 44px 0 54px; margin-top: 60px; color: var(--text-3); font-size: 13px; }
+.foot-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: center; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 22px; }
+.foot-links a:hover { color: var(--mint); }
+
+/* fullscreen modal */
+.modal-mask {
+  position: fixed; inset: 0; z-index: 300; background: rgba(2, 8, 10, .9);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: none; align-items: center; justify-content: center; padding: 24px;
+}
+.modal-mask.open { display: flex; }
+.modal-body {
+  width: min(1500px, 96vw); max-height: 92vh; overflow: auto; border-radius: 20px;
+  background: #071216; border: 1px solid var(--border-strong); padding: 18px; position: relative;
+}
+.modal-close {
+  position: sticky; top: 0; float: right; z-index: 2;
+  padding: 7px 14px; border-radius: 10px; border: 1px solid var(--border-strong);
+  background: #0e2228; color: var(--mint); cursor: pointer; font-size: 13px;
+}
+.modal-body svg { width: 100%; height: auto; min-width: 900px; display: block; }
+
+/* reveal animation */
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+.reveal.in-view { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .flow-line, .aurora-orb, .float-chip { animation: none !important; }
+}
+
+/* toast */
+#toast {
+  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(80px);
+  background: #0f2a2d; color: var(--mint); border: 1px solid var(--border-strong);
+  padding: 10px 20px; border-radius: 999px; font-size: 13px; z-index: 400; opacity: 0; transition: all .25s ease;
+  box-shadow: 0 10px 30px rgba(0,0,0,.5);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 1024px) {
+  .hero-grid { grid-template-columns: 1fr; }
+  .hero-visual { height: 590px; margin-top: 12px; }
+  .feat-grid { grid-template-columns: repeat(2, 1fr); }
+  .duo-grid, .os-grid { grid-template-columns: 1fr; }
+  .nav-links { display: none; }
+}
+@media (max-width: 680px) {
+  .section-pad { padding: 68px 0; }
+  .hero { padding: 122px 0 56px; }
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); gap: 20px 8px; padding: 22px 14px; }
+  .metric:nth-child(3)::before { display: none; }
+  .feat-grid { grid-template-columns: 1fr; }
+  .brand-sub { display: none; }
+  .arch-shell { padding: 16px 12px; border-radius: 20px; }
+  .scroll-hint { display: block; }
+  .hero-visual { height: 520px; }
+  .phone { width: 228px; }
+  .phone-side { width: 180px; right: -10px; top: 110px; }
+  .fc-3 { right: -4px; top: 270px; }
+  .fc-1 { left: 0; }
+  .fc-2 { left: 0; bottom: 60px; }
+  .cta-banner { padding: 40px 22px; }
+}
+</style>
+</head>
+<body>
+<div class="bg-stage"></div>
+<div class="bg-grid"></div>
+<div id="scroll-progress"></div>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="#" class="brand">
+      <span class="brand-logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e6fffa" stroke-width="2.4" stroke-linecap="round">
+          <line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="3" x2="14" y2="21"/><line x1="19" y1="8" x2="19" y2="16"/>
+        </svg>
+      </span>
+      <span>随声记 <span class="brand-sub">SuiShengJi</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="#features" data-zh="功能特性" data-en="Features">功能特性</a>
+      <a href="#showcase" data-zh="应用实拍" data-en="Screenshots">应用实拍</a>
+      <a href="#architecture" data-zh="架构设计" data-en="Architecture">架构设计</a>
+      <a href="#benchmarks" data-zh="实测性能" data-en="Benchmarks">实测性能</a>
+      <a href="#opensource" data-zh="开源构建" data-en="Open Source">开源构建</a>
+    </div>
+    <div class="nav-right">
+      <button class="pill-btn lang-toggle" id="langBtn" aria-label="Switch language">EN</button>
+      <a class="pill-btn gh-btn" href="https://github.com/yutils/suishengji" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        GitHub <span id="ghStars" style="color:var(--mint)"></span>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="hero-badges">
+        <span class="badge"><span class="dot"></span><span data-zh="100% 本地离线推理" data-en="100% On-device Inference">100% 本地离线推理</span></span>
+        <span class="badge">Apache-2.0</span>
+        <span class="badge">Android 8.0+</span>
+        <span class="badge">TinyASR INT4 · ABI v10</span>
+      </div>
+      <h1>
+        <span data-zh="开口成文，" data-en="Speak freely.">开口成文，</span><br>
+        <span class="grad-text" data-zh="隐私不出手机。" data-en="Privacy stays home.">隐私不出手机。</span>
+      </h1>
+      <p class="hero-sub" data-zh="随声记（SuiShengJi）是一款完全免费、无需注册登录、Apache-2.0 开源的 Android 语音转文字 App。内置中文与英文双模型，支持边说边出字、二遍全上下文精修、词级时间戳回听与 SRT 字幕导出——所有识别都在你的手机芯片上完成。" data-en="SuiShengJi is a free, no-login, Apache-2.0 open-source Android speech-to-text app. Bundled Chinese & English INT4 models, streaming partials, 2-pass full-context refinement, word-level timestamps and SRT export — all running entirely on your phone.">随声记（SuiShengJi）是一款完全免费、无需注册登录、Apache-2.0 开源的 Android 语音转文字 App。内置中文与英文双模型，支持边说边出字、二遍全上下文精修、词级时间戳回听与 SRT 字幕导出——所有识别都在你的手机芯片上完成。</p>
+      <div class="hero-pills">
+        <span data-zh="中英双模型 · 0 重载切换" data-en="CN & EN Dual Models">中英双模型 · 0 重载切换</span>
+        <span data-zh="三态流式 + 二遍精修" data-en="Streaming + 2-Pass Refine">三态流式 + 二遍精修</span>
+        <span data-zh="分层热词偏置" data-en="Contextual Hotwords">分层热词偏置</span>
+        <span data-zh="SRT / VTT / MD 导出" data-en="SRT / VTT / MD Export">SRT / VTT / MD 导出</span>
+      </div>
+      <div class="cta-row">
+        <a class="btn-primary dl-btn" href="https://github.com/yutils/suishengji/releases" target="_blank" rel="noopener">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span data-zh="下载最新版" data-en="Download Latest">下载最新版</span>
+        </a>
+        <a class="btn-secondary" href="https://github.com/yutils/suishengji" target="_blank" rel="noopener">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+          <span data-zh="Star 开源仓库" data-en="Star on GitHub">Star 开源仓库</span>
+        </a>
+      </div>
+      <div class="download-meta" id="downloadMeta">
+        <span data-zh="当前版本 v0.0.1 · 约 83 MB · arm64-v8a（内置中英双模型）" data-en="Current v0.0.1 · ~83 MB · arm64-v8a (CN & EN bundled)">当前版本 v0.0.1 · 约 83 MB · arm64-v8a（内置中英双模型）</span>
+      </div>
+      <div class="hero-aux">
+        <div class="qr-card">
+          <div class="qr-box">
+            <img id="qrImg" alt="Download QR" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&amp;margin=0&amp;color=052e2b&amp;data=https%3A%2F%2Fgithub.com%2Fyutils%2Fsuishengji%2Freleases">
+          </div>
+          <div class="qr-text" data-zh="手机扫码直达下载页<br>离线模型装进手机即可用" data-en="Scan with your phone<br>Install & transcribe offline">手机扫码直达下载页<br>离线模型装进手机即可用</div>
+        </div>
+        <a class="text-link" href="#architecture">
+          <span data-zh="向下滚动查看 App 架构设计图" data-en="Scroll down for Architecture Diagrams">向下滚动查看 App 架构设计图</span> ↓
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="aurora-orb"></div>
+      <div class="phone phone-side">
+        <div class="phone-screen"><img src="docs/screenshots/detail_en_result.png" alt="SuiShengJi detail & waveform" loading="lazy"></div>
+      </div>
+      <div class="phone phone-main">
+        <div class="phone-notch"></div>
+        <div class="phone-screen"><img src="docs/screenshots/home_zh.png" alt="随声记首页"></div>
+      </div>
+      <div class="float-chip fc-1">
+        <div class="k">44.83×</div>
+        <div class="v" data-zh="英文实时识别倍速" data-en="Real-time speed (EN)">英文实时识别倍速</div>
+      </div>
+      <div class="float-chip fc-2">
+        <div class="k">0 Bytes</div>
+        <div class="v" data-zh="音频上传云端" data-en="Audio uploaded">音频上传云端</div>
+      </div>
+      <div class="float-chip fc-3">
+        <div class="k">INT4</div>
+        <div class="v" data-zh="Zipformer 端侧量化" data-en="Zipformer quantized">Zipformer 端侧量化</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- METRICS -->
+<div class="metrics">
+  <div class="container">
+    <div class="metrics-grid reveal">
+      <div class="metric">
+        <div class="num">35.11×</div>
+        <div class="label" data-zh="中文导入全上下文倍速" data-en="Offline file speed">中文导入全上下文倍速</div>
+        <div class="sub" data-zh="28.8s MP3 全片识别实测" data-en="28.8s MP3 measured">28.8s MP3 全片识别实测</div>
+      </div>
+      <div class="metric">
+        <div class="num">3.94%</div>
+        <div class="label" data-zh="中文流式实测 CER" data-en="Streaming CER">中文流式实测 CER</div>
+        <div class="sub" data-zh="骁龙 8 Gen 2 真机测试" data-en="Snapdragon 8 Gen 2">骁龙 8 Gen 2 真机测试</div>
+      </div>
+      <div class="metric">
+        <div class="num">~83 MB</div>
+        <div class="label" data-zh="内置中英双模型包体" data-en="APK size (both models)">内置中英双模型包体</div>
+        <div class="sub" data-zh="Whisper 单模型常超 460MB" data-en="vs 460MB+ single model">Whisper 单模型常超 460MB</div>
+      </div>
+      <div class="metric">
+        <div class="num">16 KB</div>
+        <div class="label" data-zh="原生库页对齐适配" data-en="ELF page alignment">原生库页对齐适配</div>
+        <div class="sub" data-zh="兼容 Android 15+ 新设备" data-en="Android 15+ ready">兼容 Android 15+ 新设备</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features" class="section-pad">
+  <div class="container">
+    <div class="eyebrow">WHY SUISHENGJI</div>
+    <h2 class="sec-title" data-zh="把 TinyASR 的优势，打磨成好用的产品" data-en="TinyASR's strengths, crafted into a real product">把 TinyASR 的优势，打磨成好用的产品</h2>
+    <p class="sec-desc" data-zh="没有账号墙，没有按时长收费，没有「分享后才能导出」的套路。围绕端侧小模型的速度与隐私，做深专业转写体验。" data-en="No accounts, no per-minute billing, no paywalled exports. Built around on-device speed and privacy.">没有账号墙，没有按时长收费，没有「分享后才能导出」的套路。围绕端侧小模型的速度与隐私，做深专业转写体验。</p>
+
+    <div class="feat-grid">
+      <div class="feat-card reveal">
+        <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+        <h3 data-zh="中英双模型，切换零重载" data-en="Dual CN/EN Models, Zero Reload">中英双模型，切换零重载</h3>
+        <p data-zh="内置 zh.tzf（原生简/繁双书写规则）与英文模型，LRU 双模型常驻缓存让中英来回切换不再重新加载；自动判种模式用 tinylid 在本机识别语种并自动路由模型。" data-en="Bundled zh.tzf (native Simplified & Traditional rules) and English model. LRU 2-model cache makes switching instant; on-device tinylid auto-detects language and routes to the right model.">内置 zh.tzf（原生简/繁双书写规则）与英文模型，LRU 双模型常驻缓存让中英来回切换不再重新加载；自动判种模式用 tinylid 在本机识别语种并自动路由模型。</p>
+        <span class="feat-tag">zh-Hans / zh-Hant / en · tinylid</span>
+      </div>
+
+      <div class="feat-card reveal">
+        <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 15 2 2 4-4"/></svg></div>
+        <h3 data-zh="三态流式 + 二遍全上下文精修" data-en="3-State Streaming + 2-Pass Refine">三态流式 + 二遍全上下文精修</h3>
+        <p data-zh="实时区分已确认词、开放句与预测尾；停止后先把初稿落库防丢，再用 beam=4 全上下文重解码。详情页提供初稿/精修稿字符级 Diff 对照，一键选用。" data-en="Live confirmed / open / tail token styling. Draft saved immediately on stop, then refined with full-context beam search. Character-level diff view lets you compare and pick.">实时区分已确认词、开放句与预测尾；停止后先把初稿落库防丢，再用 beam=4 全上下文重解码。详情页提供初稿/精修稿字符级 Diff 对照，一键选用。</p>
+        <span class="feat-tag">confirmed · partial.open · partial.tail · beam=4</span>
+      </div>
+
+      <div class="feat-card reveal">
+        <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+        <h3 data-zh="原生分层热词偏置" data-en="Layered Contextual Biasing">原生分层热词偏置</h3>
+        <p data-zh="直接调用 TinyASR set_context 分层注入：核心人名/品牌（title）、型号/主题词（caption）、背景描述（description）三档权重，配合识别后错词替换表双保险。" data-en="Directly calls TinyASR set_context with title / caption / description tiers plus score strength, backed by a post-recognition replacement table.">直接调用 TinyASR set_context 分层注入：核心人名/品牌（title）、型号/主题词（caption）、背景描述（description）三档权重，配合识别后错词替换表双保险。</p>
+        <span class="feat-tag">set_context(title, description, caption, score)</span>
+      </div>
+
+      <div class="feat-card reveal">
+        <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/><line x1="21" y1="3" x2="21" y2="21" opacity="0"/></svg></div>
+        <h3 data-zh="词级时间戳与卡拉 OK 回听" data-en="Word Timestamps & Playback">词级时间戳与卡拉 OK 回听</h3>
+        <p data-zh="自绘矢量波形点击/拖动跳转，点任意句子从该句首词播放；支持词级高亮跟随滚动、±15s 快退快进与倍速播放，暂停时时间轴零漂移。" data-en="Custom vector waveform scrubbing, tap any sentence to seek to its first word, word-level karaoke highlight, ±15s skip and playback speed. Zero timeline drift on pause.">自绘矢量波形点击/拖动跳转，点任意句子从该句首词播放；支持词级高亮跟随滚动、±15s 快退快进与倍速播放，暂停时时间轴零漂移。</p>
+        <span class="feat-tag">Word-level timestamps · Karaoke highlight</span>
+      </div>
+
+      <div class="feat-card reveal">
+        <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></div>
+        <h3 data-zh="字幕级多格式导出与本地洞察" data-en="Subtitles, Export & Insights">字幕级多格式导出与本地洞察</h3>
+        <p data-zh="支持 TXT、Markdown、SRT、WebVTT、JSON、CSV（带 BOM）与批量 ZIP。内置纯本地规则统计：语速曲线、高频词高亮、行动项提取，还有一键手机号/身份证脱敏。" data-en="Export TXT, Markdown, SRT, WebVTT, JSON, CSV (UTF-8 BOM) and batch ZIP. Purely local stats: speech-rate curve, top keywords, action items, and one-tap PII redaction.">支持 TXT、Markdown、SRT、WebVTT、JSON、CSV（带 BOM）与批量 ZIP。内置纯本地规则统计：语速曲线、高频词高亮、行动项提取，还有一键手机号/身份证脱敏。</p>
+        <span class="feat-tag">SRT · WebVTT · Markdown · CSV · ZIP</span>
+      </div>
+
+      <div class="feat-card reveal">
+        <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z"/></svg></div>
+        <h3 data-zh="界面双语、金句海报与自动升级" data-en="Bilingual UI, Posters & Auto-update">界面双语、金句海报与自动升级</h3>
+        <p data-zh="App 界面支持跟随系统/中文/English 无重启即时切换；4 主题 1080×1440 金句海报离线生成二维码；内置 GitHub Releases 自动升级，后台静默检查不打扰。" data-en="In-app Chinese/English UI switch without restart; 1080×1440 quote posters with offline QR codes; built-in GitHub Releases auto-update with silent background checks.">App 界面支持跟随系统/中文/English 无重启即时切换；4 主题 1080×1440 金句海报离线生成二维码；内置 GitHub Releases 自动升级，后台静默检查不打扰。</p>
+        <span class="feat-tag">L10n · ZXing · GitHub Releases</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SHOWCASE -->
+<section id="showcase" class="section-pad" style="padding-top:20px">
+  <div class="container">
+    <div class="eyebrow">REAL DEVICE SCREENSHOTS</div>
+    <h2 class="sec-title" data-zh="深海极光视觉，真机实拍" data-en="Aurora design, captured on real phones">深海极光视觉，真机实拍</h2>
+    <p class="sec-desc" data-zh="全部截图来自三星 Galaxy Z Flip5（Android 15）与小米 10（MIUI 14）真机实测，无设计稿摆拍。横向滑动查看更多。" data-en="Captured on Galaxy Z Flip5 (Android 15) and Xiaomi 10 (MIUI 14). Swipe horizontally to explore.">全部截图来自三星 Galaxy Z Flip5（Android 15）与小米 10（MIUI 14）真机实测，无设计稿摆拍。横向滑动查看更多。</p>
+
+    <div class="showcase-scroll reveal">
+      <div class="shot-item">
+        <div class="phone"><div class="phone-screen"><img src="docs/screenshots/home_zh.png" alt="首页" loading="lazy"></div></div>
+        <div class="shot-cap" data-zh="极光首页 · 一键切换语言" data-en="Aurora Home · Language Switch">极光首页 · 一键切换语言</div>
+        <div class="shot-sub" data-zh="场景 Chip · 本地模型就绪状态" data-en="Scene presets · offline ready">场景 Chip · 本地模型就绪状态</div>
+      </div>
+      <div class="shot-item">
+        <div class="phone"><div class="phone-screen"><img src="docs/screenshots/detail_en_result.png" alt="英文识别详情" loading="lazy"></div></div>
+        <div class="shot-cap" data-zh="词级波形回听 · 精修稿" data-en="Waveform Player · Refined Text">词级波形回听 · 精修稿</div>
+        <div class="shot-sub" data-zh="分段 / 精修对照 / 全文编辑" data-en="Segments / Diff / Full edit">分段 / 精修对照 / 全文编辑</div>
+      </div>
+      <div class="shot-item">
+        <div class="phone"><div class="phone-screen"><img src="docs/screenshots/home_en.png" alt="英文界面" loading="lazy"></div></div>
+        <div class="shot-cap" data-zh="English 界面模式" data-en="English UI Mode">English 界面模式</div>
+        <div class="shot-sub" data-zh="无重启切换 · 桌面名 SuiShengJi" data-en="Instant switch · app label SuiShengJi">无重启切换 · 桌面名 SuiShengJi</div>
+      </div>
+      <div class="shot-item">
+        <div class="phone"><div class="phone-screen"><img src="docs/screenshots/share.png" alt="分享与开源" loading="lazy"></div></div>
+        <div class="shot-cap" data-zh="分享与开源" data-en="Share & Open Source">分享与开源</div>
+        <div class="shot-sub" data-zh="无邀请码 · 海报二维码直达 GitHub" data-en="No invite codes · QR to GitHub">无邀请码 · 海报二维码直达 GitHub</div>
+      </div>
+      <div class="shot-item">
+        <div class="phone"><div class="phone-screen"><img src="docs/screenshots/settings_en.png" alt="设置页" loading="lazy"></div></div>
+        <div class="shot-cap" data-zh="偏好与模型管理" data-en="Preferences & Models">偏好与模型管理</div>
+        <div class="shot-sub" data-zh="锁定竖屏 · 中英内置包管理" data-en="Portrait lock · bundled models">锁定竖屏 · 中英内置包管理</div>
+      </div>
+      <div class="shot-item">
+        <div class="phone"><div class="phone-screen"><img src="docs/screenshots/poster_sample.png" alt="金句海报" loading="lazy"></div></div>
+        <div class="shot-cap" data-zh="1080×1440 金句海报" data-en="1080×1440 Quote Poster">1080×1440 金句海报</div>
+        <div class="shot-sub" data-zh="Android Canvas + ZXing 纯本地绘制" data-en="Rendered locally via Canvas + ZXing">Android Canvas + ZXing 纯本地绘制</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="architecture" class="section-pad">
+  <div class="container">
+    <div class="eyebrow">SYSTEM ARCHITECTURE</div>
+    <h2 class="sec-title" data-zh="整体分层架构设计" data-en="Layered System Architecture">整体分层架构设计</h2>
+    <p class="sec-desc" data-zh="严格的分层解耦：所有 TinyASR C API 调用收口在单一串行引擎线程，通过 JNI 桥接 Kotlin 协程调度层；模型与业务解耦，数据与网络边界清晰隔离。点击下方按钮可放大查看细节。" data-en="Clean layered design: every TinyASR C API call is serialized onto one engine thread via JNI; decoupled model lifecycle, strict data sandbox and minimal network boundary. Click Expand for full detail.">严格的分层解耦：所有 TinyASR C API 调用收口在单一串行引擎线程，通过 JNI 桥接 Kotlin 协程调度层；模型与业务解耦，数据与网络边界清晰隔离。点击下方按钮可放大查看细节。</p>
+
+    <div class="arch-shell reveal" id="archMainShell">
+      <div class="arch-toolbar">
+        <div class="legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#2dd4bf"></span><span data-zh="表现与交互层 (Compose)" data-en="UI Layer (Compose)">表现与交互层 (Compose)</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span><span data-zh="调度与领域层 (Kotlin)" data-en="Engine & Domain (Kotlin)">调度与领域层 (Kotlin)</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background:#a78bfa"></span><span data-zh="JNI / Native C++ 引擎" data-en="JNI / Native C++ Engine">JNI / Native C++ 引擎</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span><span data-zh="模型权重资产" data-en="Model Weights">模型权重资产</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span><span data-zh="安全与隐私边界" data-en="Privacy Boundary">安全与隐私边界</span></span>
+        </div>
+        <button class="pill-btn" id="expandArchBtn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          <span data-zh="放大查看架构图" data-en="Expand Diagram">放大查看架构图</span>
+        </button>
+      </div>
+      <div class="diagram-scroll" id="archSvgHost">
+        <svg viewBox="0 0 1240 1080" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SuiShengJi Layered Architecture Diagram">
+          <defs>
+            <linearGradient id="bgArch" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0b1c21" stop-opacity=".5"/>
+              <stop offset="1" stop-color="#071216" stop-opacity=".7"/>
+            </linearGradient>
+            <marker id="arrMint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#5eead4"/>
+            </marker>
+            <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arrViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#a78bfa"/>
+            </marker>
+            <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="#fbbf24"/>
+            </marker>
+          </defs>
+          <rect x="0" y="0" width="1240" height="1080" rx="18" fill="url(#bgArch)"/>
+
+          <!-- ================= L1 ================= -->
+          <rect x="16" y="20" width="76" height="136" rx="14" fill="#0d2a2b" stroke="#2dd4bf" stroke-opacity=".45"/>
+          <text x="54" y="72" text-anchor="middle" class="dg-layer-tag" font-size="18">L1</text>
+          <text x="54" y="96" text-anchor="middle" class="dg-title" font-size="13" data-zh="表现层" data-en="UI Layer">表现层</text>
+          <text x="54" y="116" text-anchor="middle" class="dg-sub" font-size="11">Compose</text>
+
+          <rect x="104" y="20" width="936" height="136" rx="16" fill="#0e262a" stroke="#2dd4bf" stroke-opacity=".42" stroke-width="1.4"/>
+          <text x="124" y="43" class="dg-title" font-size="13" data-zh="Jetpack Compose UI（ui.screens · ui.components · ui.theme）" data-en="Jetpack Compose UI (ui.screens · ui.components · ui.theme)">Jetpack Compose UI（ui.screens · ui.components · ui.theme）</text>
+
+          <g class="arch-node">
+            <rect x="120" y="54" width="218" height="62" rx="10" fill="#13373a" stroke="#2dd4bf" stroke-opacity=".3"/>
+            <text x="133" y="78" class="dg-title" font-size="13" data-zh="转录首页 · 实时字幕" data-en="Home · Live Captions">转录首页 · 实时字幕</text>
+            <text x="133" y="100" class="dg-sub" font-size="11.5" data-zh="三态流式渲染 · 中英胶囊切换" data-en="3-state stream · ZH/EN pill">三态流式渲染 · 中英胶囊切换</text>
+          </g>
+          <g class="arch-node">
+            <rect x="350" y="54" width="218" height="62" rx="10" fill="#13373a" stroke="#2dd4bf" stroke-opacity=".3"/>
+            <text x="363" y="78" class="dg-title" font-size="13" data-zh="记录库 · 转写详情" data-en="History · Detail">记录库 · 转写详情</text>
+            <text x="363" y="100" class="dg-sub" font-size="11.5" data-zh="矢量波形 · 词级高亮 · Diff 对照" data-en="Waveform · karaoke · Diff">矢量波形 · 词级高亮 · Diff 对照</text>
+          </g>
+          <g class="arch-node">
+            <rect x="580" y="54" width="218" height="62" rx="10" fill="#13373a" stroke="#2dd4bf" stroke-opacity=".3"/>
+            <text x="593" y="78" class="dg-title" font-size="13" data-zh="数据洞察 · 分享海报" data-en="Insights · Poster">数据洞察 · 分享海报</text>
+            <text x="593" y="100" class="dg-sub" font-size="11.5" data-zh="语速曲线 · Canvas 海报与二维码" data-en="Stats · Canvas poster & QR">语速曲线 · Canvas 海报与二维码</text>
+          </g>
+          <g class="arch-node">
+            <rect x="810" y="54" width="218" height="62" rx="10" fill="#13373a" stroke="#2dd4bf" stroke-opacity=".3"/>
+            <text x="823" y="78" class="dg-title" font-size="13" data-zh="我的 · 模型与热词管理" data-en="Settings · Models · Hotwords">我的 · 模型与热词管理</text>
+            <text x="823" y="100" class="dg-sub" font-size="11.5" data-zh="界面中英即时切换 · 关于与更新" data-en="Instant UI locale · About & Update">界面中英即时切换 · 关于与更新</text>
+          </g>
+          <text x="124" y="141" class="dg-sub" font-size="11.5" data-zh="横切：core/i18n L10n 无重启语言刷新（CompositionLocal key 重建） · 自绘矢量图标图表 · 默认锁定竖屏" data-en="Cross-cutting: L10n instant locale switch (CompositionLocal key) · Vector graphics · Portrait lock">横切：core/i18n L10n 无重启语言刷新（CompositionLocal key 重建） · 自绘矢量图标图表 · 默认锁定竖屏</text>
+
+          <!-- Arrows L1 -> L2 -->
+          <g stroke="#5eead4" stroke-width="1.6" fill="none">
+            <path class="flow-line" d="M229 156 V182" marker-end="url(#arrMint)"/>
+            <path class="flow-line" d="M459 156 V182" marker-end="url(#arrMint)"/>
+            <path class="flow-line" d="M689 156 V182" marker-end="url(#arrMint)"/>
+            <path class="flow-line" d="M919 156 V182" marker-end="url(#arrMint)"/>
+          </g>
+
+          <!-- ================= L2 ================= -->
+          <rect x="16" y="184" width="76" height="108" rx="14" fill="#0c2533" stroke="#38bdf8" stroke-opacity=".4"/>
+          <text x="54" y="228" text-anchor="middle" class="dg-layer-tag" font-size="18">L2</text>
+          <text x="54" y="251" text-anchor="middle" class="dg-title" font-size="13" data-zh="系统入口" data-en="Entry">系统入口</text>
+          <text x="54" y="270" text-anchor="middle" class="dg-sub" font-size="10.5">Android</text>
+
+          <rect x="104" y="184" width="936" height="108" rx="16" fill="#0b202c" stroke="#38bdf8" stroke-opacity=".35"/>
+          <g class="arch-node">
+            <rect x="120" y="198" width="218" height="58" rx="10" fill="#102d3d" stroke="#38bdf8" stroke-opacity=".3"/>
+            <text x="133" y="221" class="dg-title" font-size="12.5">MainActivity</text>
+            <text x="133" y="241" class="dg-sub" font-size="11" data-zh="深链 / 分享路由 · 更新弹窗宿主" data-en="Deep links · update host">深链 / 分享路由 · 更新弹窗宿主</text>
+          </g>
+          <g class="arch-node">
+            <rect x="350" y="198" width="218" height="58" rx="10" fill="#102d3d" stroke="#38bdf8" stroke-opacity=".3"/>
+            <text x="363" y="221" class="dg-title" font-size="12.5">RecordingService</text>
+            <text x="363" y="241" class="dg-sub" font-size="11" data-zh="microphone 前台服务 · 后台续录" data-en="FGS microphone · background">microphone 前台服务 · 后台续录</text>
+          </g>
+          <g class="arch-node">
+            <rect x="580" y="198" width="218" height="58" rx="10" fill="#102d3d" stroke="#38bdf8" stroke-opacity=".3"/>
+            <text x="593" y="221" class="dg-title" font-size="12">OfflineRecognitionService</text>
+            <text x="593" y="241" class="dg-sub" font-size="11" data-zh="系统 SpeechRecognizer 接口" data-en="System SpeechRecognizer API">系统 SpeechRecognizer 接口</text>
+          </g>
+          <g class="arch-node">
+            <rect x="810" y="198" width="218" height="58" rx="10" fill="#102d3d" stroke="#38bdf8" stroke-opacity=".3"/>
+            <text x="823" y="221" class="dg-title" font-size="12">SuiShengJiWidgetProvider</text>
+            <text x="823" y="241" class="dg-sub" font-size="11" data-zh="桌面小组件 · 快捷方式 · 应用锁" data-en="Widget · shortcuts · applock">桌面小组件 · 快捷方式 · 应用锁</text>
+          </g>
+          <text x="124" y="279" class="dg-sub" font-size="11.5" data-zh="生命周期与权限适配：Android 14+ 前台服务类型合规 · 通知权限动态申请 · 返回栈导航保持" data-en="Lifecycle & permissions: Android 14+ FGS type compliance · runtime notification permission · back-stack nav">生命周期与权限适配：Android 14+ 前台服务类型合规 · 通知权限动态申请 · 返回栈导航保持</text>
+
+          <!-- Arrows L2 -> L3 -->
+          <g stroke="#38bdf8" stroke-width="1.6" fill="none">
+            <path class="flow-line" d="M340 292 V318" marker-end="url(#arrCyan)"/>
+            <path class="flow-line" d="M800 292 V318" marker-end="url(#arrCyan)"/>
+          </g>
+          <rect x="366" y="295" width="408" height="22" rx="11" fill="#0c2633" stroke="#38bdf8" stroke-opacity=".35"/>
+          <text x="570" y="310" text-anchor="middle" class="dg-mono" font-size="11" data-zh="音频 PCM 帧 / 识别任务请求 / 协程 Flow 状态回传" data-en="PCM frames / job requests / Flow state">音频 PCM 帧 / 识别任务请求 / 协程 Flow 状态回传</text>
+
+          <!-- ================= L3 ================= -->
+          <rect x="16" y="320" width="76" height="176" rx="14" fill="#0c2533" stroke="#38bdf8" stroke-opacity=".45"/>
+          <text x="54" y="392" text-anchor="middle" class="dg-layer-tag" font-size="18">L3</text>
+          <text x="54" y="415" text-anchor="middle" class="dg-title" font-size="13" data-zh="调度层" data-en="Engine">调度层</text>
+          <text x="54" y="435" text-anchor="middle" class="dg-sub" font-size="10">Coordinator</text>
+
+          <rect x="104" y="320" width="936" height="176" rx="16" fill="#0c222d" stroke="#38bdf8" stroke-opacity=".4"/>
+          <!-- Coordinator box -->
+          <rect x="120" y="334" width="556" height="120" rx="12" fill="#102f3b" stroke="#38bdf8" stroke-opacity=".4"/>
+          <text x="136" y="357" class="dg-title" font-size="13.5">engine/TranscriptionCoordinator <tspan class="dg-sub" font-size="11.5" data-zh="（唯一引擎入口）" data-en="(single engine facade)">（唯一引擎入口）</tspan></text>
+
+          <rect x="134" y="368" width="172" height="72" rx="9" fill="#0d242e" stroke="#38bdf8" stroke-opacity=".28"/>
+          <text x="145" y="390" class="dg-title" font-size="12" data-zh="串行引擎线程" data-en="Serial engine thread">串行引擎线程</text>
+          <text x="145" y="410" class="dg-mono" font-size="10.5">engineExecutor</text>
+          <text x="145" y="427" class="dg-sub" font-size="10" data-zh="满足 C API 非线程安全" data-en="C API thread confinement">满足 C API 非线程安全</text>
+
+          <rect x="316" y="368" width="172" height="72" rx="9" fill="#0d242e" stroke="#38bdf8" stroke-opacity=".28"/>
+          <text x="327" y="390" class="dg-title" font-size="12" data-zh="双模型 LRU 缓存" data-en="2-model LRU cache">双模型 LRU 缓存</text>
+          <text x="327" y="410" class="dg-mono" font-size="10.5">max=2 · active-safe</text>
+          <text x="327" y="427" class="dg-sub" font-size="10" data-zh="中英切换 0 重载等待" data-en="0 reload between ZH/EN">中英切换 0 重载等待</text>
+
+          <rect x="498" y="368" width="166" height="72" rx="9" fill="#0d242e" stroke="#38bdf8" stroke-opacity=".28"/>
+          <text x="509" y="390" class="dg-title" font-size="12" data-zh="判种与模型路由" data-en="LID & routing">判种与模型路由</text>
+          <text x="509" y="410" class="dg-mono" font-size="10.5">lidCandidates()</text>
+          <text x="509" y="427" class="dg-sub" font-size="10" data-zh="zh-Hans / zh-Hant / en" data-en="zh-Hans / zh-Hant / en">zh-Hans / zh-Hant / en</text>
+
+          <!-- Update box -->
+          <rect x="692" y="334" width="332" height="120" rx="12" fill="#0c2830" stroke="#2dd4bf" stroke-opacity=".45" stroke-dasharray="5 4"/>
+          <text x="708" y="357" class="dg-title" font-size="13">core/update/AppUpdateManager</text>
+          <text x="708" y="380" class="dg-sub" font-size="11.5" data-zh="· GitHub Releases API 版本比较（过滤草稿/预发布）" data-en="· GitHub Releases API semver check">· GitHub Releases API 版本比较（过滤草稿/预发布）</text>
+          <text x="708" y="400" class="dg-sub" font-size="11.5" data-zh="· 自动失败静默；手动失败明确提示" data-en="· Auto check silent on error">· 自动失败静默；手动失败明确提示</text>
+          <text x="708" y="420" class="dg-sub" font-size="11.5" data-zh="· 流式下载 .part 进度回调 + 取消" data-en="· Streaming APK download & cancel">· 流式下载 .part 进度回调 + 取消</text>
+          <text x="708" y="440" class="dg-sub" font-size="11.5" data-zh="· FileProvider 安装与未知来源授权续接" data-en="· FileProvider & install permission">· FileProvider 安装与未知来源授权续接</text>
+
+          <text x="124" y="478" class="dg-sub" font-size="11.5" data-zh="横切：热词分层偏置与错词表热更新 · tinypar 参数同步所有缓存模型 · CoroutineExceptionHandler 兜底 · 首启模型 SHA-256 校验与解压" data-en="Cross-cutting: hotword context hot-update · tinypar sync across cached models · CoroutineExceptionHandler · SHA-256 asset verification on first run">横切：热词分层偏置与错词表热更新 · tinypar 参数同步所有缓存模型 · CoroutineExceptionHandler 兜底 · 首启模型 SHA-256 校验与解压</text>
+
+          <!-- Arrows L3 -> L4 -->
+          <g stroke="#38bdf8" stroke-width="1.6" fill="none">
+            <path class="flow-line" d="M229 496 V522" marker-end="url(#arrCyan)"/>
+            <path class="flow-line" d="M459 496 V522" marker-end="url(#arrCyan)"/>
+            <path class="flow-line" d="M689 496 V522" marker-end="url(#arrCyan)"/>
+            <path class="flow-line" d="M919 496 V522" marker-end="url(#arrCyan)"/>
+          </g>
+
+          <!-- ================= L4 ================= -->
+          <rect x="16" y="524" width="76" height="140" rx="14" fill="#0c2533" stroke="#38bdf8" stroke-opacity=".4"/>
+          <text x="54" y="578" text-anchor="middle" class="dg-layer-tag" font-size="18">L4</text>
+          <text x="54" y="601" text-anchor="middle" class="dg-title" font-size="13" data-zh="核心库" data-en="Core">核心库</text>
+          <text x="54" y="620" text-anchor="middle" class="dg-sub" font-size="11">core/*</text>
+
+          <rect x="104" y="524" width="936" height="140" rx="16" fill="#0c202b" stroke="#38bdf8" stroke-opacity=".3"/>
+          <g class="arch-node">
+            <rect x="120" y="538" width="218" height="110" rx="11" fill="#102c39" stroke="#38bdf8" stroke-opacity=".25"/>
+            <text x="133" y="561" class="dg-mono" font-size="12.5">core/audio</text>
+            <text x="133" y="584" class="dg-sub" font-size="11" data-zh="AudioRecord 16kHz 采集" data-en="AudioRecord 16kHz PCM">AudioRecord 16kHz 采集</text>
+            <text x="133" y="604" class="dg-sub" font-size="11" data-zh="MediaCodec 解码 MP3/M4A" data-en="MediaCodec MP3/M4A decode">MediaCodec 解码 MP3/M4A</text>
+            <text x="133" y="624" class="dg-sub" font-size="11" data-zh="重采样与 WAV 头自修复" data-en="Resampling & WAV repair">重采样与 WAV 头自修复</text>
+          </g>
+          <g class="arch-node">
+            <rect x="350" y="538" width="218" height="110" rx="11" fill="#102c39" stroke="#38bdf8" stroke-opacity=".25"/>
+            <text x="363" y="561" class="dg-mono" font-size="12.5">core/text</text>
+            <text x="363" y="584" class="dg-sub" font-size="11" data-zh="分层热词组装与错词替换" data-en="Hotword tiers & corrections">分层热词组装与错词替换</text>
+            <text x="363" y="604" class="dg-sub" font-size="11" data-zh="去语气词 / 百分比 / 空格规整" data-en="Filler cleanup / % / spacing">去语气词 / 百分比 / 空格规整</text>
+            <text x="363" y="624" class="dg-sub" font-size="11" data-zh="OpenCC 简繁 / 隐私脱敏" data-en="OpenCC T2S / PII redaction">OpenCC 简繁 / 隐私脱敏</text>
+          </g>
+          <g class="arch-node">
+            <rect x="580" y="538" width="218" height="110" rx="11" fill="#102c39" stroke="#38bdf8" stroke-opacity=".25"/>
+            <text x="593" y="561" class="dg-mono" font-size="12.5">core/data</text>
+            <text x="593" y="584" class="dg-sub" font-size="11" data-zh="SQLiteOpenHelper (AppDatabase)" data-en="SQLiteOpenHelper (AppDatabase)">SQLiteOpenHelper (AppDatabase)</text>
+            <text x="593" y="604" class="dg-sub" font-size="11" data-zh="SettingsStore 偏好与热词库" data-en="SettingsStore & vocabularies">SettingsStore 偏好与热词库</text>
+            <text x="593" y="624" class="dg-sub" font-size="11" data-zh="SAF 导入导出 · 30 天回收站" data-en="SAF I/O · 30-day trash">SAF 导入导出 · 30 天回收站</text>
+          </g>
+          <g class="arch-node">
+            <rect x="810" y="538" width="218" height="110" rx="11" fill="#102c39" stroke="#38bdf8" stroke-opacity=".25"/>
+            <text x="823" y="561" class="dg-mono" font-size="12.5">core/asr</text>
+            <text x="823" y="584" class="dg-title" font-size="11.5">TinyAsrNative.kt</text>
+            <text x="823" y="604" class="dg-sub" font-size="11" data-zh="JNI 方法声明 · external fun" data-en="external JNI declarations">JNI 方法声明 · external fun</text>
+            <text x="823" y="624" class="dg-sub" font-size="11" data-zh="SegmentText UTF-8 拼装防乱码" data-en="SegmentText UTF-8 assembly">SegmentText UTF-8 拼装防乱码</text>
+          </g>
+
+          <!-- JNI bridge band -->
+          <g stroke="#a78bfa" stroke-width="1.7" fill="none">
+            <path class="flow-line" d="M919 664 V690" marker-end="url(#arrViolet)"/>
+            <path class="flow-line" d="M350 664 V680 H880 V690" marker-end="url(#arrViolet)"/>
+          </g>
+          <rect x="360" y="667" width="470" height="22" rx="11" fill="#1e1638" stroke="#a78bfa" stroke-opacity=".4"/>
+          <text x="595" y="682" text-anchor="middle" class="dg-mono" font-size="11">JNI Boundary · tinyasr_jni.c · UTF-8 byte[] marshalling</text>
+
+          <!-- ================= L5 ================= -->
+          <rect x="16" y="692" width="76" height="128" rx="14" fill="#1e1638" stroke="#a78bfa" stroke-opacity=".5"/>
+          <text x="54" y="742" text-anchor="middle" class="dg-layer-tag" font-size="18" fill="#a78bfa">L5</text>
+          <text x="54" y="765" text-anchor="middle" class="dg-title" font-size="13" data-zh="原生引擎" data-en="Native">原生引擎</text>
+          <text x="54" y="784" text-anchor="middle" class="dg-sub" font-size="10.5">C ABI v10</text>
+
+          <rect x="104" y="692" width="936" height="128" rx="16" fill="#17132b" stroke="#a78bfa" stroke-opacity=".42"/>
+          <text x="124" y="715" class="dg-title" font-size="12.5" fill="#d8b4fe">TinyASR Native Engine · libtinyasr.a + tinylid（预编译 ARM64 静态库，CMake 链接 · Apache-2.0）</text>
+
+          <g class="arch-node">
+            <rect x="120" y="726" width="170" height="78" rx="10" fill="#241c42" stroke="#a78bfa" stroke-opacity=".3"/>
+            <text x="131" y="749" class="dg-title" font-size="11.5">tinyasr_session_*</text>
+            <text x="131" y="770" class="dg-sub" font-size="10.5" data-zh="流式 push / finish" data-en="Streaming push/finish">流式 push / finish</text>
+            <text x="131" y="789" class="dg-sub" font-size="10.5">session_set_context</text>
+          </g>
+          <g class="arch-node">
+            <rect x="300" y="726" width="170" height="78" rx="10" fill="#241c42" stroke="#a78bfa" stroke-opacity=".3"/>
+            <text x="311" y="749" class="dg-title" font-size="11.5">tinyasr_file_*</text>
+            <text x="311" y="770" class="dg-sub" font-size="10.5" data-zh="全上下文二遍解码" data-en="Full-context 2nd pass">全上下文二遍解码</text>
+            <text x="311" y="789" class="dg-sub" font-size="10.5">next / progress</text>
+          </g>
+          <g class="arch-node">
+            <rect x="480" y="726" width="170" height="78" rx="10" fill="#241c42" stroke="#a78bfa" stroke-opacity=".3"/>
+            <text x="491" y="749" class="dg-title" font-size="11.5">tinyasr_set_para</text>
+            <text x="491" y="770" class="dg-sub" font-size="10.5" data-zh="段落模型绑定" data-en="Paragraph model">段落模型绑定</text>
+            <text x="491" y="789" class="dg-sub" font-size="10.5">chunk_ms / lang</text>
+          </g>
+          <g class="arch-node">
+            <rect x="660" y="726" width="170" height="78" rx="10" fill="#241c42" stroke="#a78bfa" stroke-opacity=".3"/>
+            <text x="671" y="749" class="dg-title" font-size="11.5">tinylid_detect</text>
+            <text x="671" y="770" class="dg-sub" font-size="10.5" data-zh="本地语种识别" data-en="On-device LID">本地语种识别</text>
+            <text x="671" y="789" class="dg-sub" font-size="10.5">78 languages</text>
+          </g>
+          <g class="arch-node">
+            <rect x="840" y="726" width="184" height="78" rx="10" fill="#241c42" stroke="#a78bfa" stroke-opacity=".3"/>
+            <text x="851" y="749" class="dg-title" font-size="11.5">nativePinBigCores</text>
+            <text x="851" y="770" class="dg-sub" font-size="10.5" data-zh="CPU 大核亲和与多线程" data-en="Big-core affinity">CPU 大核亲和与多线程</text>
+            <text x="851" y="789" class="dg-sub" font-size="10.5">threads / affinity</text>
+          </g>
+
+          <!-- L5 -> L6 -->
+          <g stroke="#fbbf24" stroke-width="1.6" fill="none">
+            <path class="flow-line" d="M170 820 V846" marker-end="url(#arrAmber)"/>
+            <path class="flow-line" d="M265 820 V846" marker-end="url(#arrAmber)"/>
+            <path class="flow-line" d="M950 820 V846" marker-end="url(#arrAmber)"/>
+            <path class="flow-line" d="M1040 820 V846" marker-end="url(#arrAmber)"/>
+          </g>
+          <rect x="292" y="825" width="630" height="22" rx="11" fill="#241d10" stroke="#fbbf24" stroke-opacity=".35"/>
+          <text x="607" y="840" text-anchor="middle" class="dg-sub" font-size="11" data-zh="首启 assets 解压 + SHA-256 校验后内存加载（进程内常驻复用）" data-en="First-run asset extraction + SHA-256 check, then in-memory load (cached)">首启 assets 解压 + SHA-256 校验后内存加载（进程内常驻复用）</text>
+
+          <!-- ================= L6 ================= -->
+          <rect x="16" y="848" width="76" height="136" rx="14" fill="#2a2110" stroke="#fbbf24" stroke-opacity=".45"/>
+          <text x="54" y="900" text-anchor="middle" class="dg-layer-tag" font-size="18" fill="#fbbf24">L6</text>
+          <text x="54" y="923" text-anchor="middle" class="dg-title" font-size="13" data-zh="模型层" data-en="Models">模型层</text>
+          <text x="54" y="942" text-anchor="middle" class="dg-sub" font-size="10.5">INT4</text>
+
+          <rect x="104" y="848" width="936" height="136" rx="16" fill="#231d10" stroke="#fbbf24" stroke-opacity=".38"/>
+          <g class="arch-node">
+            <rect x="120" y="862" width="170" height="84" rx="10" fill="#302714" stroke="#fbbf24" stroke-opacity=".3"/>
+            <text x="132" y="886" class="dg-mono" font-size="12" fill="#fcd34d">zh.tzf</text>
+            <text x="132" y="907" class="dg-title" font-size="11.5" data-zh="中文包 47.5 MiB" data-en="Chinese 47.5 MiB">中文包 47.5 MiB</text>
+            <text x="132" y="927" class="dg-sub" font-size="10.5">zh-Hans · zh-Hant</text>
+          </g>
+          <g class="arch-node">
+            <rect x="300" y="862" width="170" height="84" rx="10" fill="#302714" stroke="#fbbf24" stroke-opacity=".3"/>
+            <text x="311" y="886" class="dg-mono" font-size="11.5" fill="#fcd34d">en-es-it-pt.tzf</text>
+            <text x="311" y="907" class="dg-title" font-size="11.5" data-zh="英文包 35.2 MiB" data-en="English 35.2 MiB">英文包 35.2 MiB</text>
+            <text x="311" y="927" class="dg-sub" font-size="10.5" data-zh="启用 en（合包含 es/it/pt）" data-en="en enabled (multi-pack)">启用 en（合包含 es/it/pt）</text>
+          </g>
+          <g class="arch-node">
+            <rect x="480" y="862" width="170" height="84" rx="10" fill="#302714" stroke="#fbbf24" stroke-opacity=".3"/>
+            <text x="491" y="886" class="dg-mono" font-size="12" fill="#fcd34d">tinypar.tpar</text>
+            <text x="491" y="907" class="dg-title" font-size="11.5" data-zh="段落模型 790 KiB" data-en="Segmentation 790K">段落模型 790 KiB</text>
+            <text x="491" y="927" class="dg-sub" font-size="10.5" data-zh="全语种自动分段" data-en="All-language paras">全语种自动分段</text>
+          </g>
+          <g class="arch-node">
+            <rect x="660" y="862" width="170" height="84" rx="10" fill="#302714" stroke="#fbbf24" stroke-opacity=".3"/>
+            <text x="671" y="886" class="dg-mono" font-size="12" fill="#fcd34d">silero_vad.onnx</text>
+            <text x="671" y="907" class="dg-title" font-size="11.5" data-zh="VAD 2.1 MiB · MIT" data-en="VAD 2.1 MiB · MIT">VAD 2.1 MiB · MIT</text>
+            <text x="671" y="927" class="dg-sub" font-size="10.5" data-zh="人声区间检测" data-en="Speech activity">人声区间检测</text>
+          </g>
+          <g class="arch-node">
+            <rect x="840" y="862" width="184" height="84" rx="10" fill="#302714" stroke="#fbbf24" stroke-opacity=".3"/>
+            <text x="851" y="886" class="dg-mono" font-size="12" fill="#fcd34d">tinylid.bin</text>
+            <text x="851" y="907" class="dg-title" font-size="11.5" data-zh="判种模型 4.2 MiB" data-en="LID 4.2 MiB">判种模型 4.2 MiB</text>
+            <text x="851" y="927" class="dg-sub" font-size="10.5" data-zh="INT4 Whisper-tiny 编码器" data-en="INT4 encoder">INT4 Whisper-tiny 编码器</text>
+          </g>
+          <text x="124" y="971" class="dg-sub" font-size="11" data-zh="版本固定上游 commit c2e03f26442ab2e4b9e14c3919a85eede2f86d84 · 构建前 verify-model-assets.py 校验压缩包 Git blob SHA-1 与解压后 SHA-256" data-en="Pinned commit c2e03f26… · verify-model-assets.py checks Git blob SHA-1 and extracted SHA-256 before builds">版本固定上游 commit c2e03f26442ab2e4b9e14c3919a85eede2f86d84 · 构建前 verify-model-assets.py 校验压缩包 Git blob SHA-1 与解压后 SHA-256</text>
+
+          <!-- Right boundary column -->
+          <rect x="1056" y="20" width="168" height="430" rx="16" fill="#0c2621" stroke="#34d399" stroke-opacity=".4"/>
+          <text x="1140" y="48" text-anchor="middle" class="dg-title" font-size="13" fill="#6ee7b7" data-zh="本地数据边界" data-en="Data Sandbox">本地数据边界</text>
+          <line x1="1072" y1="60" x2="1208" y2="60" stroke="#34d399" stroke-opacity=".2"/>
+          <text x="1072" y="88" class="dg-title" font-size="12" data-zh="App 私有沙盒目录" data-en="App-private storage">App 私有沙盒目录</text>
+          <text x="1072" y="112" class="dg-sub" font-size="11" data-zh="· 录音 WAV / 解压模型" data-en="· WAV & extracted models">· 录音 WAV / 解压模型</text>
+          <text x="1072" y="133" class="dg-sub" font-size="11" data-zh="· SQLite 转写与热词库" data-en="· SQLite transcripts">· SQLite 转写与热词库</text>
+          <text x="1072" y="154" class="dg-sub" font-size="11" data-zh="· SharedPreferences 设置" data-en="· Preferences">· SharedPreferences 设置</text>
+
+          <text x="1072" y="192" class="dg-title" font-size="12" data-zh="系统安全接口免权限" data-en="Permission-free system I/O">系统安全接口免权限</text>
+          <text x="1072" y="216" class="dg-sub" font-size="11" data-zh="· SAF 文档选择器读写" data-en="· SAF file import/export">· SAF 文档选择器读写</text>
+          <text x="1072" y="237" class="dg-sub" font-size="11" data-zh="· MediaStore 海报存相册" data-en="· MediaStore poster save">· MediaStore 海报存相册</text>
+          <text x="1072" y="258" class="dg-sub" font-size="11" data-zh="· FileProvider 共享 APK" data-en="· FileProvider sharing">· FileProvider 共享 APK</text>
+
+          <text x="1072" y="296" class="dg-title" font-size="12" data-zh="系统安全能力" data-en="Platform security">系统安全能力</text>
+          <text x="1072" y="320" class="dg-sub" font-size="11" data-zh="· BiometricPrompt 应用锁" data-en="· BiometricPrompt lock">· BiometricPrompt 应用锁</text>
+          <text x="1072" y="341" class="dg-sub" font-size="11" data-zh="· 不申请通讯录/定位/存储" data-en="· No contacts/GPS/storage">· 不申请通讯录/定位/存储</text>
+
+          <rect x="1072" y="366" width="136" height="62" rx="10" fill="#11392e" stroke="#34d399" stroke-opacity=".45"/>
+          <text x="1140" y="391" text-anchor="middle" class="dg-title" font-size="11.5" fill="#6ee7b7" data-zh="卸载即彻底清除" data-en="Uninstall wipes all">卸载即彻底清除</text>
+          <text x="1140" y="411" text-anchor="middle" class="dg-sub" font-size="10.5" data-zh="无云端副本残留" data-en="No cloud copy">无云端副本残留</text>
+
+          <rect x="1056" y="466" width="168" height="518" rx="16" fill="#101f2b" stroke="#38bdf8" stroke-opacity=".32" stroke-dasharray="6 4"/>
+          <text x="1140" y="494" text-anchor="middle" class="dg-title" font-size="13" fill="#7dd3fc" data-zh="网络访问边界" data-en="Network Boundary">网络访问边界</text>
+          <line x1="1072" y1="506" x2="1208" y2="506" stroke="#38bdf8" stroke-opacity=".2"/>
+
+          <rect x="1072" y="522" width="136" height="118" rx="11" fill="#0f332c" stroke="#34d399" stroke-opacity=".45"/>
+          <text x="1140" y="548" text-anchor="middle" class="dg-title" font-size="12" fill="#6ee7b7" data-zh="核心识别 0 联网" data-en="0 Network in ASR">核心识别 0 联网</text>
+          <text x="1140" y="574" text-anchor="middle" class="dg-sub" font-size="10.5" data-zh="录音 / 解码 / ASR" data-en="Audio / decode / ASR">录音 / 解码 / ASR</text>
+          <text x="1140" y="595" text-anchor="middle" class="dg-sub" font-size="10.5" data-zh="精修 / 导出 / 海报" data-en="Refine / export">精修 / 导出 / 海报</text>
+          <text x="1140" y="619" text-anchor="middle" class="dg-sub" font-size="10.5" data-zh="全部不发起 HTTP" data-en="Never call HTTP">全部不发起 HTTP</text>
+
+          <path d="M1140 640 V688" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#arrCyan)" class="flow-line"/>
+          <text x="1140" y="672" text-anchor="middle" class="dg-sub" font-size="10.5" data-zh="仅更新模块发起" data-en="Updates only">仅更新模块发起</text>
+
+          <rect x="1072" y="692" width="136" height="128" rx="11" fill="#122e3d" stroke="#38bdf8" stroke-opacity=".45"/>
+          <text x="1140" y="718" text-anchor="middle" class="dg-mono" font-size="11.5" fill="#7dd3fc">HTTPS :443</text>
+          <text x="1140" y="742" text-anchor="middle" class="dg-title" font-size="11.5">api.github.com</text>
+          <text x="1140" y="763" text-anchor="middle" class="dg-title" font-size="11.5">github.com</text>
+          <text x="1140" y="788" text-anchor="middle" class="dg-sub" font-size="10.5" data-zh="匿名请求 Releases" data-en="Anonymous Releases API">匿名请求 Releases</text>
+          <text x="1140" y="807" text-anchor="middle" class="dg-sub" font-size="10.5" data-zh="下载 APK 附件" data-en="Download APK asset">下载 APK 附件</text>
+
+          <text x="1072" y="856" class="dg-title" font-size="11.5" data-zh="隐私承诺：" data-en="Privacy:">隐私承诺：</text>
+          <text x="1072" y="879" class="dg-sub" font-size="10.5" data-zh="更新请求不携带任何" data-en="Requests never carry">更新请求不携带任何</text>
+          <text x="1072" y="898" class="dg-sub" font-size="10.5" data-zh="录音、转写文本或账号" data-en="audio or transcripts">录音、转写文本或账号</text>
+          <text x="1072" y="917" class="dg-sub" font-size="10.5" data-zh="信息，且可断网使用" data-en="info; works offline">信息，且可断网使用</text>
+          <text x="1072" y="936" class="dg-sub" font-size="10.5" data-zh="App 全部核心功能。" data-en="all core features.">App 全部核心功能。</text>
+
+          <!-- Cross-boundary dashed connectors -->
+          <path d="M1024 394 H1054" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrCyan)"/>
+          <path d="M1024 593 H1042 V448 H1054" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrMint)"/>
+
+          <!-- Bottom platform bar -->
+          <rect x="16" y="1002" width="1208" height="56" rx="14" fill="#0d2228" stroke="#5eead4" stroke-opacity=".25"/>
+          <text x="620" y="1025" text-anchor="middle" class="dg-title" font-size="12.5" data-zh="运行基座：Android 8.0+（minSdk 26 / targetSdk 35） · arm64-v8a · ELF 16KB 页对齐（0x4000）" data-en="Platform: Android 8.0+ (minSdk 26 / targetSdk 35) · arm64-v8a · 16KB ELF alignment (0x4000)">运行基座：Android 8.0+（minSdk 26 / targetSdk 35） · arm64-v8a · ELF 16KB 页对齐（0x4000）</text>
+          <text x="620" y="1046" text-anchor="middle" class="dg-sub" font-size="11" data-zh="纯 CPU 大核推理，不依赖特定 NPU / GPU 厂商 SDK · 已在骁龙 8 Gen 2（Android 15）与骁龙 865（MIUI 14 / Android 13）真机验证" data-en="Pure CPU inference, no vendor NPU/GPU SDK lock-in · Verified on Snapdragon 8 Gen 2 (Android 15) & Snapdragon 865 (MIUI 14 / Android 13)">纯 CPU 大核推理，不依赖特定 NPU / GPU 厂商 SDK · 已在骁龙 8 Gen 2（Android 15）与骁龙 865（MIUI 14 / Android 13）真机验证</text>
+        </svg>
+      </div>
+      <div class="scroll-hint" data-zh="← 左右滑动查看完整架构图，或点击右上角「放大查看」 →" data-en="← Swipe horizontally or tap Expand for full view →">← 左右滑动查看完整架构图，或点击右上角「放大查看」 →</div>
+      <div class="note-strip" data-zh="<strong>关键设计取舍：</strong> TinyASR 的 C API 非线程安全，因此所有 native 调用统一派发到名为 TinyAsrEngine 的单线程 Executor；字符串返回一律走 UTF-8 byte[] 避免 JNI Modified UTF-8 在生僻字与 Emoji 上出错；模型实例在双槽 LRU 中常驻，会话活跃期间绝不释放。" data-en="<strong>Key design decisions:</strong> TinyASR's C API is not thread-safe, so all native calls are dispatched to a single engine thread (TinyAsrEngine). Strings cross JNI as UTF-8 byte arrays to safely support rare characters and emoji. Model instances stay warm in a 2-slot LRU cache and are never freed while sessions are active."><strong>关键设计取舍：</strong> TinyASR 的 C API 非线程安全，因此所有 native 调用统一派发到名为 TinyAsrEngine 的单线程 Executor；字符串返回一律走 UTF-8 byte[] 避免 JNI Modified UTF-8 在生僻字与 Emoji 上出错；模型实例在双槽 LRU 中常驻，会话活跃期间绝不释放。</div>
+    </div>
+
+    <!-- PIPELINE DIAGRAM -->
+    <div style="margin-top:64px">
+      <h3 class="sec-title" style="font-size:clamp(24px,3vw,32px)" data-zh="端到端语音识别流水线" data-en="End-to-End Recognition Pipeline">端到端语音识别流水线</h3>
+      <p class="sec-desc" data-zh="实时链路与精修链路分离：说话时追求毫秒级响应与流畅三态字幕，说完后利用完整上下文做高精度二遍解码与结构化后处理。" data-en="Streaming and refinement are decoupled: instant feedback while speaking, full-context accuracy after stopping.">实时链路与精修链路分离：说话时追求毫秒级响应与流畅三态字幕，说完后利用完整上下文做高精度二遍解码与结构化后处理。</p>
+
+      <div class="arch-shell reveal">
+        <div class="diagram-scroll">
+          <svg viewBox="0 0 1240 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Audio to Text Pipeline">
+            <defs>
+              <marker id="pArrMint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2dd4bf"/></marker>
+              <marker id="pArrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#38bdf8"/></marker>
+            </defs>
+
+            <!-- Lane 1 -->
+            <rect x="0" y="10" width="1240" height="252" rx="16" fill="#0c2428" stroke="#2dd4bf" stroke-opacity=".28"/>
+            <rect x="18" y="26" width="182" height="30" rx="15" fill="#12403e" stroke="#2dd4bf" stroke-opacity=".4"/>
+            <text x="109" y="46" text-anchor="middle" class="dg-title" font-size="13" fill="#5eead4" data-zh="① 实时流式链路（说话时）" data-en="1. Real-time Streaming (speaking)">① 实时流式链路（说话时）</text>
+            <text x="1218" y="46" text-anchor="end" class="dg-mono" font-size="11.5" data-zh="目标：低延迟出字 · 绝不卡顿主线程" data-en="Goal: low-latency partials, non-blocking UI">目标：低延迟出字 · 绝不卡顿主线程</text>
+
+            <!-- 6 boxes lane 1: x = 18 + i*204, w=186 -->
+            <g class="arch-node">
+              <rect x="18" y="74" width="186" height="130" rx="13" fill="#103437" stroke="#2dd4bf" stroke-opacity=".35"/>
+              <text x="32" y="101" class="dg-mono" font-size="11">STEP 1</text>
+              <text x="32" y="126" class="dg-title" font-size="13.5" data-zh="PCM 音频采集" data-en="PCM Capture">PCM 音频采集</text>
+              <text x="32" y="152" class="dg-sub" font-size="11" data-zh="AudioRecord 16kHz" data-en="AudioRecord 16kHz">AudioRecord 16kHz</text>
+              <text x="32" y="173" class="dg-sub" font-size="11" data-zh="单声道 Float / PCM" data-en="Mono samples">单声道 Float / PCM</text>
+              <text x="32" y="192" class="dg-sub" font-size="10.5" data-zh="暂停即停写保证对齐" data-en="Pause = stop writing">暂停即停写保证对齐</text>
+            </g>
+            <g class="arch-node">
+              <rect x="222" y="74" width="186" height="130" rx="13" fill="#103437" stroke="#2dd4bf" stroke-opacity=".35"/>
+              <text x="236" y="101" class="dg-mono" font-size="11">STEP 2</text>
+              <text x="236" y="126" class="dg-title" font-size="13.5" data-zh="VAD 语音活动检测" data-en="Silero VAD">VAD 语音活动检测</text>
+              <text x="236" y="152" class="dg-sub" font-size="11">silero_vad.onnx</text>
+              <text x="236" y="173" class="dg-sub" font-size="11" data-zh="切分语音区间与句尾" data-en="Speech segments">切分语音区间与句尾</text>
+              <text x="236" y="192" class="dg-sub" font-size="10.5" data-zh="为判种过滤静音噪声" data-en="Filter silence for LID">为判种过滤静音噪声</text>
+            </g>
+            <g class="arch-node">
+              <rect x="426" y="74" width="186" height="130" rx="13" fill="#103437" stroke="#2dd4bf" stroke-opacity=".35"/>
+              <text x="440" y="101" class="dg-mono" font-size="11">STEP 3</text>
+              <text x="440" y="126" class="dg-title" font-size="13.5" data-zh="语种判定（可选）" data-en="Language ID (auto)">语种判定（可选）</text>
+              <text x="440" y="152" class="dg-sub" font-size="11">tinylid_detect</text>
+              <text x="440" y="173" class="dg-sub" font-size="11" data-zh="候选限制 zh / en" data-en="Candidates: zh / en">候选限制 zh / en</text>
+              <text x="440" y="192" class="dg-sub" font-size="10.5" data-zh="实测中文 96% 英文 88%" data-en="96% ZH / 88% EN">实测中文 96% 英文 88%</text>
+            </g>
+            <g class="arch-node">
+              <rect x="630" y="74" width="186" height="130" rx="13" fill="#123e40" stroke="#2dd4bf" stroke-opacity=".5"/>
+              <text x="644" y="101" class="dg-mono" font-size="11">STEP 4</text>
+              <text x="644" y="126" class="dg-title" font-size="12.5">tinyasr_session_push</text>
+              <text x="644" y="152" class="dg-sub" font-size="11" data-zh="INT4 Zipformer 流式解码" data-en="INT4 Zipformer streaming">INT4 Zipformer 流式解码</text>
+              <text x="644" y="173" class="dg-sub" font-size="11" data-zh="set_context 分层热词" data-en="set_context hotwords">set_context 分层热词</text>
+              <text x="644" y="192" class="dg-sub" font-size="10.5">EOU 句尾检测 + beam</text>
+            </g>
+            <g class="arch-node">
+              <rect x="834" y="74" width="186" height="130" rx="13" fill="#103437" stroke="#2dd4bf" stroke-opacity=".35"/>
+              <text x="848" y="101" class="dg-mono" font-size="11">STEP 5</text>
+              <text x="848" y="126" class="dg-title" font-size="13.5" data-zh="三态文本合成" data-en="3-State Assembly">三态文本合成</text>
+              <text x="848" y="152" class="dg-mono" font-size="10.5">confirmed</text>
+              <text x="848" y="172" class="dg-mono" font-size="10.5" fill="#38bdf8">partial.open</text>
+              <text x="848" y="192" class="dg-sub" font-size="10.5">partial.tail + UTF-8</text>
+            </g>
+            <g class="arch-node">
+              <rect x="1038" y="74" width="184" height="130" rx="13" fill="#103437" stroke="#2dd4bf" stroke-opacity=".35"/>
+              <text x="1052" y="101" class="dg-mono" font-size="11">STEP 6</text>
+              <text x="1052" y="126" class="dg-title" font-size="13.5" data-zh="Compose 实时渲染" data-en="Compose Render">Compose 实时渲染</text>
+              <text x="1052" y="152" class="dg-sub" font-size="11" data-zh="分色字幕与语速显示" data-en="Colored live captions">分色字幕与语速显示</text>
+              <text x="1052" y="173" class="dg-sub" font-size="11" data-zh="每 10s 草稿自动落盘" data-en="Draft autosave / 10s">每 10s 草稿自动落盘</text>
+              <text x="1052" y="192" class="dg-sub" font-size="10.5" data-zh="进程回收也不丢稿" data-en="Process-safe draft">进程回收也不丢稿</text>
+            </g>
+
+            <g stroke="#2dd4bf" stroke-width="2" fill="none">
+              <path d="M204 139 H220" marker-end="url(#pArrMint)"/>
+              <path d="M408 139 H424" marker-end="url(#pArrMint)"/>
+              <path d="M612 139 H628" marker-end="url(#pArrMint)"/>
+              <path d="M816 139 H832" marker-end="url(#pArrMint)"/>
+              <path d="M1020 139 H1036" marker-end="url(#pArrMint)"/>
+            </g>
+            <text x="20" y="238" class="dg-sub" font-size="12" data-zh="↓ 停止录音 / 导入音频后进入二遍精修：流式初稿立即封存入 SQLite（保底可恢复），后台队列再执行高精度全上下文重解码" data-en="↓ On stop / file import: streaming draft is saved to SQLite immediately (crash-safe), then queued for high-accuracy full-context pass">↓ 停止录音 / 导入音频后进入二遍精修：流式初稿立即封存入 SQLite（保底可恢复），后台队列再执行高精度全上下文重解码</text>
+
+            <!-- Lane 2 -->
+            <rect x="0" y="282" width="1240" height="266" rx="16" fill="#0b1f2d" stroke="#38bdf8" stroke-opacity=".28"/>
+            <rect x="18" y="298" width="236" height="30" rx="15" fill="#123a52" stroke="#38bdf8" stroke-opacity=".4"/>
+            <text x="136" y="318" text-anchor="middle" class="dg-title" font-size="13" fill="#7dd3fc" data-zh="② 精修与产出链路（后台 / 导入）" data-en="2. Refine & Export (background / import)">② 精修与产出链路（后台 / 导入）</text>
+            <text x="1218" y="318" text-anchor="end" class="dg-mono" font-size="11.5" data-zh="实测精修 21.56× 实时 · 文件全片 35.11× 实时" data-en="Measured: 21.56× refine · 35.11× file">实测精修 21.56× 实时 · 文件全片 35.11× 实时</text>
+
+            <g class="arch-node">
+              <rect x="18" y="346" width="186" height="136" rx="13" fill="#102f44" stroke="#38bdf8" stroke-opacity=".35"/>
+              <text x="32" y="373" class="dg-mono" font-size="11" fill="#7dd3fc">INPUT</text>
+              <text x="32" y="398" class="dg-title" font-size="13.5" data-zh="完整音频就绪" data-en="Full Audio Ready">完整音频就绪</text>
+              <text x="32" y="424" class="dg-sub" font-size="11" data-zh="WAV 头自动修复封口" data-en="Auto-fix WAV header">WAV 头自动修复封口</text>
+              <text x="32" y="444" class="dg-sub" font-size="11" data-zh="或 MediaCodec 解码" data-en="MediaCodec decode">或 MediaCodec 解码</text>
+              <text x="32" y="464" class="dg-sub" font-size="10.5" data-zh="统一重采样 16kHz" data-en="Resample to 16kHz">统一重采样 16kHz</text>
+            </g>
+            <g class="arch-node">
+              <rect x="222" y="346" width="186" height="136" rx="13" fill="#102f44" stroke="#38bdf8" stroke-opacity=".35"/>
+              <text x="236" y="373" class="dg-mono" font-size="11" fill="#7dd3fc">MODEL</text>
+              <text x="236" y="398" class="dg-title" font-size="13.5" data-zh="LRU 模型调度" data-en="LRU Model Cache">LRU 模型调度</text>
+              <text x="236" y="424" class="dg-sub" font-size="11" data-zh="中文/英文模型常驻复用" data-en="Warm ZH/EN instances">中文/英文模型常驻复用</text>
+              <text x="236" y="444" class="dg-sub" font-size="11" data-zh="热词与 tinypar 下发" data-en="Hotwords & tinypar">热词与 tinypar 下发</text>
+              <text x="236" y="464" class="dg-sub" font-size="10.5" data-zh="支持后台安全模式" data-en="Background-safe mode">支持后台安全模式</text>
+            </g>
+            <g class="arch-node">
+              <rect x="426" y="346" width="186" height="136" rx="13" fill="#133b56" stroke="#38bdf8" stroke-opacity=".5"/>
+              <text x="440" y="373" class="dg-mono" font-size="11" fill="#7dd3fc">DECODE</text>
+              <text x="440" y="398" class="dg-title" font-size="13.5">tinyasr_file_*</text>
+              <text x="440" y="424" class="dg-sub" font-size="11" data-zh="全上下文二遍精修" data-en="Full-context 2-pass">全上下文二遍精修</text>
+              <text x="440" y="444" class="dg-sub" font-size="11">beam = 4 / 2 / 1 可调</text>
+              <text x="440" y="464" class="dg-sub" font-size="10.5">file_progress 进度回调</text>
+            </g>
+            <g class="arch-node">
+              <rect x="630" y="346" width="186" height="136" rx="13" fill="#102f44" stroke="#38bdf8" stroke-opacity=".35"/>
+              <text x="644" y="373" class="dg-mono" font-size="11" fill="#7dd3fc">ALIGN</text>
+              <text x="644" y="398" class="dg-title" font-size="13.5" data-zh="分段与时间戳" data-en="Paras & Timestamps">分段与时间戳</text>
+              <text x="644" y="424" class="dg-sub" font-size="11" data-zh="tinypar 全语种段落切分" data-en="tinypar paragraphs">tinypar 全语种段落切分</text>
+              <text x="644" y="444" class="dg-sub" font-size="11" data-zh="词级时间戳绑定文本" data-en="Word timestamps">词级时间戳绑定文本</text>
+              <text x="644" y="464" class="dg-sub" font-size="10.5">SegmentText.render</text>
+            </g>
+            <g class="arch-node">
+              <rect x="834" y="346" width="186" height="136" rx="13" fill="#102f44" stroke="#38bdf8" stroke-opacity=".35"/>
+              <text x="848" y="373" class="dg-mono" font-size="11" fill="#7dd3fc">POST</text>
+              <text x="848" y="398" class="dg-title" font-size="13.5" data-zh="文本工具箱精加工" data-en="Text Toolchain">文本工具箱精加工</text>
+              <text x="848" y="424" class="dg-sub" font-size="11" data-zh="错词替换表 + 去语气词" data-en="Corrections & fillers">错词替换表 + 去语气词</text>
+              <text x="848" y="444" class="dg-sub" font-size="11" data-zh="简繁转换 / 数字规范化" data-en="OpenCC / numerals">简繁转换 / 数字规范化</text>
+              <text x="848" y="464" class="dg-sub" font-size="10.5" data-zh="全程进撤销栈可回退" data-en="Undo-stack supported">全程进撤销栈可回退</text>
+            </g>
+            <g class="arch-node">
+              <rect x="1038" y="346" width="184" height="136" rx="13" fill="#123c39" stroke="#2dd4bf" stroke-opacity=".45"/>
+              <text x="1052" y="373" class="dg-mono" font-size="11" fill="#5eead4">OUTPUT</text>
+              <text x="1052" y="398" class="dg-title" font-size="13.5" data-zh="持久化与消费" data-en="Store & Deliver">持久化与消费</text>
+              <text x="1052" y="424" class="dg-sub" font-size="11" data-zh="SQLite 入库 + 初精 Diff" data-en="SQLite + diff view">SQLite 入库 + 初精 Diff</text>
+              <text x="1052" y="444" class="dg-sub" font-size="11" data-zh="导出 SRT / VTT / MD…" data-en="SRT / VTT / MD / CSV">导出 SRT / VTT / MD…</text>
+              <text x="1052" y="464" class="dg-sub" font-size="10.5" data-zh="金句海报与系统分享" data-en="Posters & share sheet">金句海报与系统分享</text>
+            </g>
+
+            <g stroke="#38bdf8" stroke-width="2" fill="none">
+              <path d="M204 414 H220" marker-end="url(#pArrBlue)"/>
+              <path d="M408 414 H424" marker-end="url(#pArrBlue)"/>
+              <path d="M612 414 H628" marker-end="url(#pArrBlue)"/>
+              <path d="M816 414 H832" marker-end="url(#pArrBlue)"/>
+              <path d="M1020 414 H1036" marker-end="url(#pArrBlue)"/>
+            </g>
+            <text x="20" y="524" class="dg-sub" font-size="12" data-zh="闭环保障：二遍精修失败不影响已保存的流式初稿 · 详情页可随时手动重新触发精修 · 原文（初稿底稿）永不覆盖，用户编辑单独存储" data-en="Safety guarantees: 2-pass failure never loses the saved draft · manual re-refine anytime · original draft immutable, user edits versioned separately">闭环保障：二遍精修失败不影响已保存的流式初稿 · 详情页可随时手动重新触发精修 · 原文（初稿底稿）永不覆盖，用户编辑单独存储</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRIVACY & AUTO-UPDATE -->
+    <div class="duo-grid">
+      <div class="panel-card reveal">
+        <h3>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span data-zh="信任边界与隐私设计" data-en="Trust Boundary & Privacy">信任边界与隐私设计</span>
+        </h3>
+        <p style="color:var(--text-2);font-size:14px" data-zh="语音从麦克风进来到文字导出，整条链路都在 Android 应用沙盒内闭环完成。不依赖任何云端 ASR、不接入统计埋点 SDK、不要求任何账号体系。" data-en="From microphone to exported text, everything stays inside the Android app sandbox. No cloud ASR, no analytics SDKs, no accounts.">语音从麦克风进来到文字导出，整条链路都在 Android 应用沙盒内闭环完成。不依赖任何云端 ASR、不接入统计埋点 SDK、不要求任何账号体系。</p>
+        <table class="ver-table">
+          <thead><tr><th data-zh="权限 / 能力" data-en="Permission / API">权限 / 能力</th><th data-zh="用途" data-en="Purpose">用途</th></tr></thead>
+          <tbody>
+            <tr><td>RECORD_AUDIO</td><td data-zh="麦克风实时录音" data-en="Microphone capture">麦克风实时录音</td></tr>
+            <tr><td>FOREGROUND_SERVICE_MICROPHONE</td><td data-zh="息屏/切后台继续录音合规" data-en="Compliant background mic">息屏/切后台继续录音合规</td></tr>
+            <tr><td>INTERNET</td><td data-zh="仅 GitHub 检查更新与下载 APK" data-en="GitHub update check & APK only">仅 GitHub 检查更新与下载 APK</td></tr>
+            <tr><td>REQUEST_INSTALL_PACKAGES</td><td data-zh="调起系统安装器更新自身" data-en="Self-update via system installer">调起系统安装器更新自身</td></tr>
+            <tr><td data-zh="存储 / 相册权限：不申请" data-en="Storage permission: NOT requested">存储 / 相册权限：不申请</td><td data-zh="全部走 SAF 与 MediaStore 系统接口" data-en="Uses SAF & MediaStore instead">全部走 SAF 与 MediaStore 系统接口</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-card reveal">
+        <h3>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg>
+          <span data-zh="自动升级子系统与版本规则" data-en="Auto-Update & Version Rules">自动升级子系统与版本规则</span>
+        </h3>
+        <p style="color:var(--text-2);font-size:14px" data-zh="遵循 GitHub Releases 原生分发：Tag 使用 0.0.1 形式，Release 名称 v0.0.1。App 内自动换算 versionCode 与 versionName，无需额外后端服务器。" data-en="Built on GitHub Releases: tag 0.0.1, release name v0.0.1. versionName is derived from versionCode — no backend server required.">遵循 GitHub Releases 原生分发：Tag 使用 <code>0.0.1</code> 形式，Release 名称 <code>v0.0.1</code>。App 内自动换算 <code>versionCode</code> 与 <code>versionName</code>，无需额外后端服务器。</p>
+        <table class="ver-table">
+          <thead><tr><th>versionCode</th><th>versionName</th><th data-zh="换算方式" data-en="Formula">换算方式</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>0.0.1</td><td data-zh="百位 / 十位 / 个位" data-en="hundreds . tens . ones">百位 / 十位 / 个位</td></tr>
+            <tr><td>12</td><td>0.1.2</td><td><code>code/100 . (code/10)%10 . code%10</code></td></tr>
+            <tr><td>206</td><td>2.0.6</td><td data-zh="大版本由百位进位" data-en="major carries from hundreds">大版本由百位进位</td></tr>
+            <tr><td>1234</td><td>12.3.4</td><td data-zh="百位以上自然进位到主版本" data-en="values ≥1000 roll into major">百位以上自然进位到主版本</td></tr>
+          </tbody>
+        </table>
+        <div style="margin-top:14px;font-size:13px;color:var(--text-3)" data-zh="启动延迟 3.5s 静默自动检查 → 有新版本弹窗（可「暂不升级」）→ 流式下载 → 未知来源引导 → 系统安装器覆盖安装（数据保留）。" data-en="Silent check 3.5s after launch → prompt if newer (dismissible) → streaming download → unknown-sources guide → in-place system install (data preserved).">启动延迟 3.5s 静默自动检查 → 有新版本弹窗（可「暂不升级」）→ 流式下载 → 未知来源引导 → 系统安装器覆盖安装（数据保留）。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BENCHMARKS -->
+<section id="benchmarks" class="section-pad" style="padding-top:24px">
+  <div class="container">
+    <div class="eyebrow">REAL-WORLD BENCHMARKS</div>
+    <h2 class="sec-title" data-zh="真机实测，不玩跑分文字游戏" data-en="Measured on real hardware">真机实测，不玩跑分文字游戏</h2>
+    <p class="sec-desc" data-zh="测试素材为 28.82s 标准中文语音与 18.7s 英文语音 MP3，全部在真机本地推理得出。" data-en="Tested locally on-device using 28.82s Chinese and 18.7s English audio clips.">测试素材为 28.82s 标准中文语音与 18.7s 英文语音 MP3，全部在真机本地推理得出。</p>
+    <div class="bench-wrap reveal">
+      <table class="bench">
+        <thead>
+          <tr>
+            <th data-zh="测试场景" data-en="Scenario">测试场景</th>
+            <th data-zh="测试设备与系统" data-en="Device & OS">测试设备与系统</th>
+            <th data-zh="实测结果" data-en="Measured Result">实测结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-zh="中文流式初稿" data-en="Chinese streaming draft">中文流式初稿</td>
+            <td data-zh="三星 Galaxy Z Flip5 · 骁龙 8 Gen 2 · Android 15" data-en="Galaxy Z Flip5 · SD 8 Gen 2 · Android 15">三星 Galaxy Z Flip5 · 骁龙 8 Gen 2 · Android 15</td>
+            <td><span class="hl">CER 3.94%</span> · <span data-zh="partial.open 实时稳定刷新" data-en="smooth partial.open updates">partial.open 实时稳定刷新</span></td>
+          </tr>
+          <tr>
+            <td data-zh="中文二遍精修" data-en="Chinese 2-pass refine">中文二遍精修</td>
+            <td>Galaxy Z Flip5</td>
+            <td><span class="hl">21.56×</span> <span data-zh="实时（1.34s 完成）· tinypar 5 段、126 个词单元" data-en="realtime (1.34s) · 5 paras, 126 word units">实时（1.34s 完成）· tinypar 5 段、126 个词单元</span></td>
+          </tr>
+          <tr>
+            <td data-zh="MP3 导入全片识别" data-en="MP3 file transcription">MP3 导入全片识别</td>
+            <td>Galaxy Z Flip5</td>
+            <td><span class="hl">35.11×</span> <span data-zh="实时 · 导入稿 CER 4.72%" data-en="realtime · CER 4.72%">实时 · 导入稿 CER 4.72%</span></td>
+          </tr>
+          <tr>
+            <td data-zh="英文识别（指定 en）" data-en="English ASR (en)">英文识别（指定 en）</td>
+            <td>Galaxy Z Flip5</td>
+            <td><span class="hl">44.30×</span> <span data-zh="实时 · 原生大小写与标点输出" data-en="realtime · native casing & punctuation">实时 · 原生大小写与标点输出</span></td>
+          </tr>
+          <tr>
+            <td data-zh="自动中英判种路由" data-en="Auto language routing">自动中英判种路由</td>
+            <td>Galaxy Z Flip5</td>
+            <td><span data-zh="英文判中" data-en="EN detected">英文判中</span> <span class="hl">English 88%</span>（44.83×）· <span data-zh="中文判中" data-en="ZH detected">中文判中</span> <span class="hl">96%</span>（29.03×）</td>
+          </tr>
+          <tr>
+            <td data-zh="MIUI 兼容与 SAF 链路" data-en="MIUI & SAF pipeline">MIUI 兼容与 SAF 链路</td>
+            <td data-zh="小米 10 · 骁龙 865 · MIUI 14 (Android 13)" data-en="Xiaomi 10 · SD 865 · MIUI 14 (Android 13)">小米 10 · 骁龙 865 · MIUI 14 (Android 13)</td>
+            <td><span data-zh="SAF 选 MP3 → 解码 → 精修展示 全流程" data-en="Full pipeline: SAF → decode → refine">SAF 选 MP3 → 解码 → 精修展示 全流程</span> <span class="hl">9.4s</span>（<span data-zh="含模型首载" data-en="incl. cold model load">含模型首载</span>）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- OPEN SOURCE -->
+<section id="opensource" class="section-pad" style="padding-top:24px">
+  <div class="container">
+    <div class="eyebrow">OPEN SOURCE & BUILD</div>
+    <h2 class="sec-title" data-zh="源码开放，Clone 即可编译" data-en="Open source, build straight after clone">源码开放，Clone 即可编译</h2>
+    <p class="sec-desc" data-zh="仓库已包含预编译好的 ARM64 引擎静态库 libtinyasr.a 与全部内置模型资产，普通开发者不需要安装 Rust 工具链，Android Studio + NDK 即可直接构建。" data-en="The repository includes prebuilt ARM64 libtinyasr.a and all bundled model assets — no Rust toolchain needed, just Android Studio and NDK.">仓库已包含预编译好的 ARM64 引擎静态库 <code>libtinyasr.a</code> 与全部内置模型资产，普通开发者不需要安装 Rust 工具链，Android Studio + NDK 即可直接构建。</p>
+
+    <div class="os-grid">
+      <div class="reveal">
+        <div class="code-box">
+          <div class="code-head">
+            <span>bash — build release</span>
+            <button class="copy-btn" type="button" data-copy-target="buildCode" data-zh="复制" data-en="Copy">复制</button>
+          </div>
+<pre id="buildCode">git clone https://github.com/yutils/suishengji.git
+cd suishengji
+
+# 校验内置模型资产哈希（可选）
+python scripts/verify-model-assets.py
+
+# 构建正式版（APK 输出在 app/build/outputs/apk/ 下）
+./gradlew assembleStoreRelease
+# Windows PowerShell:
+# .\gradlew.bat assembleStoreRelease</pre>
+        </div>
+        <div class="note-strip" style="margin-top:14px" data-zh="<strong>环境要求：</strong>JDK 17+（AGP 9 环境可用 JDK 25）· Android SDK 35 / Build-Tools 35 · NDK 27.0.12077973 · CMake 3.22.1。仓库无本地 jks 时 Release 自动回退 debug 签名，保证任何人 clone 后都能直接编出包。" data-en="<strong>Requirements:</strong> JDK 17+ (JDK 25 works with AGP 9) · Android SDK 35 · NDK 27.0.12077973 · CMake 3.22.1. Without a local keystore, Release builds fall back to debug signing so anyone can build out of the box."><strong>环境要求：</strong>JDK 17+（AGP 9 环境可用 JDK 25）· Android SDK 35 / Build-Tools 35 · NDK 27.0.12077973 · CMake 3.22.1。仓库无本地 jks 时 Release 自动回退 debug 签名，保证任何人 clone 后都能直接编出包。</div>
+      </div>
+
+      <div class="reveal">
+        <ul class="lic-list">
+          <li><span><strong>随声记 SuiShengJi</strong>（本 App 源码）</span><span class="lic-badge">Apache-2.0</span></li>
+          <li><span><strong>TinyASR 引擎与模型</strong> · 固定 commit <code>c2e03f26</code></span><span class="lic-badge">Apache-2.0</span></li>
+          <li><span><strong>Silero VAD</strong>（silero_vad.onnx）</span><span class="lic-badge">MIT</span></li>
+          <li><span><strong>OpenCC 字表 / ZXing Core</strong></span><span class="lic-badge">Apache-2.0</span></li>
+          <li><span><strong>YODAS v3 / ESPnet</strong>（上游训练语料声明）</span><span class="lic-badge">CC BY 3.0</span></li>
+        </ul>
+        <div class="note-strip" style="margin-top:14px" data-zh="<strong>许可证特别说明：</strong> 网上部分旧 fork 仍标注 GPL-3.0。本项目严格采用上游 2026-12-29 正式切换为 Apache-2.0 之后的固定提交 c2e03f26442ab2e4b9e14c3919a85eede2f86d84，源码与模型权重哈希一致，可放心二次开发。" data-en="<strong>License clarity:</strong> Older TinyASR forks still say GPL-3.0. This project pins upstream commit c2e03f26442ab2e4b9e14c3919a85eede2f86d84, after the official switch to Apache-2.0 on 2026-12-29, with verified model hashes."><strong>许可证特别说明：</strong> 网上部分旧 fork 仍标注 GPL-3.0。本项目严格采用上游 2026-12-29 正式切换为 Apache-2.0 之后的固定提交 <code>c2e03f26442ab2e4b9e14c3919a85eede2f86d84</code>，源码与模型权重哈希一致，可放心二次开发。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BOTTOM CTA -->
+<section style="padding:20px 0 40px">
+  <div class="container">
+    <div class="cta-banner reveal">
+      <h2 data-zh="让每一句话，都留在自己的手机里。" data-en="Your voice becomes text. And stays yours.">让每一句话，都留在自己的手机里。</h2>
+      <p data-zh="免费、无广告墙、无需注册、中英双语离线识别。欢迎下载体验，也欢迎在 GitHub 点个 Star 支持开源。" data-en="Free, no ad walls, no sign-up, offline Chinese & English ASR. Download below or star the project on GitHub.">免费、无广告墙、无需注册、中英双语离线识别。欢迎下载体验，也欢迎在 GitHub 点个 Star 支持开源。</p>
+      <div class="cta-row">
+        <a class="btn-primary dl-btn" href="https://github.com/yutils/suishengji/releases" target="_blank" rel="noopener">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span data-zh="下载最新版 APK" data-en="Download Latest APK">下载最新版 APK</span>
+        </a>
+        <a class="btn-secondary" href="https://github.com/yutils/suishengji/releases" target="_blank" rel="noopener">
+          <span data-zh="所有历史版本与更新日志" data-en="All Releases & Changelogs">所有历史版本与更新日志</span> →
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container foot-grid">
+    <div>
+      <div style="color:var(--text);font-weight:700;margin-bottom:4px">随声记 SuiShengJi · v0.0.1</div>
+      <div>Apache License 2.0 © 2026 yutils · <span data-zh="包名 io.github.yutils.suishengji" data-en="Package io.github.yutils.suishengji">包名 io.github.yutils.suishengji</span></div>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/yutils/suishengji" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/yutils/suishengji/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/yutils/suishengji/issues" target="_blank" rel="noopener">Issues</a>
+      <a href="https://github.com/yutils/suishengji/blob/main/docs/PRIVACY_POLICY.md" target="_blank" rel="noopener" data-zh="隐私政策" data-en="Privacy Policy">隐私政策</a>
+      <a href="https://github.com/yutils/suishengji/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+    </div>
+  </div>
+</footer>
+
+<!-- Fullscreen diagram modal -->
+<div class="modal-mask" id="archModal">
+  <div class="modal-body">
+    <button class="modal-close" id="closeModalBtn" type="button" data-zh="关闭 (Esc)" data-en="Close (Esc)">关闭 (Esc)</button>
+    <div id="modalSvgMount"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Language switch (ZH / EN) ----------
+  var currentLang = localStorage.getItem("ssj_site_lang") || "zh";
+  var langBtn = document.getElementById("langBtn");
+
+  function applyLang(lang) {
+    currentLang = lang === "en" ? "en" : "zh";
+    localStorage.setItem("ssj_site_lang", currentLang);
+    document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+    langBtn.textContent = currentLang === "zh" ? "EN" : "中文";
+    document.title = currentLang === "zh"
+      ? "随声记 SuiShengJi — 本地离线中英语音转文字 | Open-Source Offline ASR for Android"
+      : "SuiShengJi — Offline Chinese & English Speech-to-Text for Android | Open Source";
+
+    document.querySelectorAll("[data-zh][data-en]").forEach(function (el) {
+      var val = el.getAttribute("data-" + currentLang);
+      if (val !== null) {
+        if (el.tagName.toLowerCase() === "text" || el.tagName.toLowerCase() === "tspan") {
+          el.textContent = val;
+        } else if (val.indexOf("<") !== -1) {
+          el.innerHTML = val;
+        } else {
+          el.textContent = val;
+        }
+      }
+    });
+    // Refresh dynamic download metadata label in matching language
+    if (latestResolvedInfo) renderDownloadMeta(latestResolvedInfo);
+  }
+  langBtn.addEventListener("click", function () {
+    applyLang(currentLang === "zh" ? "en" : "zh");
+  });
+
+  // ---------- Download latest release logic ----------
+  var REPO = "yutils/suishengji";
+  var RELEASES_PAGE = "https://github.com/" + REPO + "/releases";
+  var latestResolvedInfo = null;
+
+  function semverKey(v) {
+    var clean = String(v || "").trim().replace(/^v/i, "");
+    var parts = clean.split(/[.\-]/).map(function (x) { return parseInt(x, 10) || 0; });
+    while (parts.length < 3) parts.push(0);
+    return parts[0] * 100000000 + parts[1] * 10000 + parts[2];
+  }
+
+  function renderDownloadMeta(info) {
+    var meta = document.getElementById("downloadMeta");
+    var html = "";
+    if (info.hasAsset) {
+      html = (currentLang === "zh" ? "最新版本 " : "Latest ") + "<strong style='color:var(--mint)'>" + info.label + "</strong>" +
+        " · " + info.sizeText + " · arm64-v8a" +
+        " · <a href='" + info.pageUrl + "' target='_blank' rel='noopener'>" +
+        (currentLang === "zh" ? "Release 详情与日志 →" : "Release notes →") + "</a>";
+    } else {
+      html = "<span>" +
+        (currentLang === "zh"
+          ? "安装包托管于 GitHub Releases（当前 v0.0.1，点击按钮前往下载页；若显示暂无 Release 说明首发包正在上传中）"
+          : "APK hosted on GitHub Releases (v0.0.1). Click to open Releases page.") +
+        "</span>";
+    }
+    meta.innerHTML = html;
+
+    var qrData = encodeURIComponent(info.downloadUrl || info.pageUrl || RELEASES_PAGE);
+    var qr = document.getElementById("qrImg");
+    if (qr && qr.dataset.lastData !== qrData) {
+      qr.dataset.lastData = qrData;
+      qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=0&color=052e2b&data=" + qrData;
+    }
+  }
+
+  function fetchLatestRelease() {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 8000);
+    return fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=20", {
+      signal: controller.signal,
+      headers: { "Accept": "application/vnd.github+json" }
+    })
+      .then(function (r) {
+        clearTimeout(timer);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (list) {
+        if (!Array.isArray(list)) return null;
+        var candidates = list
+          .filter(function (rel) { return rel && !rel.draft && !rel.prerelease && (rel.tag_name || rel.name); })
+          .map(function (rel) {
+            var v = (rel.tag_name && /[0-9]+\.[0-9]+/.test(rel.tag_name)) ? rel.tag_name : rel.name;
+            return { rel: rel, key: semverKey(v) };
+          })
+          .sort(function (a, b) { return b.key - a.key; });
+
+        for (var i = 0; i < candidates.length; i++) {
+          var rel = candidates[i].rel;
+          var assets = (rel.assets || []).filter(function (a) {
+            return a && /\.apk$/i.test(a.name || "");
+          });
+          if (assets.length > 0) {
+            // Prefer standard release APK over -pure variant when both are attached
+            assets.sort(function (a, b) {
+              var ap = /pure/i.test(a.name) ? 1 : 0;
+              var bp = /pure/i.test(b.name) ? 1 : 0;
+              if (ap !== bp) return ap - bp;
+              return a.size - b.size;
+            });
+            var apk = assets[0];
+            var tagLabel = rel.name && /^v?\d+\.\d+/.test(rel.name.trim()) ? rel.name.trim() : ("v" + String(rel.tag_name || "").replace(/^v/i, ""));
+            if (tagLabel.charAt(0).toLowerCase() !== "v") tagLabel = "v" + tagLabel;
+            return {
+              hasAsset: true,
+              label: tagLabel,
+              sizeText: (apk.size / 1024 / 1024).toFixed(1) + " MB",
+              downloadUrl: apk.browser_download_url,
+              pageUrl: rel.html_url || RELEASES_PAGE
+            };
+          }
+        }
+        return { hasAsset: false, pageUrl: candidates.length ? candidates[0].rel.html_url : RELEASES_PAGE, downloadUrl: RELEASES_PAGE };
+      })
+      .catch(function () { return null; });
+  }
+
+  var releasePromise = fetchLatestRelease().then(function (info) {
+    if (info) {
+      latestResolvedInfo = info;
+      document.querySelectorAll(".dl-btn").forEach(function (btn) {
+        btn.href = info.downloadUrl || info.pageUrl || RELEASES_PAGE;
+      });
+      renderDownloadMeta(info);
+    }
+    return info;
+  });
+
+  // Hide QR card gracefully if external QR image cannot load
+  var qrImg = document.getElementById("qrImg");
+  if (qrImg) {
+    qrImg.addEventListener("error", function () {
+      var card = qrImg.closest(".qr-card");
+      if (card) card.style.display = "none";
+    });
+  }
+
+  // Ensure clicking primary download never lands on 404 even if API was slow/unreachable
+  document.querySelectorAll(".dl-btn").forEach(function (btn) {
+    btn.addEventListener("click", function (ev) {
+      if (latestResolvedInfo && latestResolvedInfo.hasAsset) {
+        ev.preventDefault();
+        window.open(latestResolvedInfo.downloadUrl, "_blank", "noopener");
+      } else {
+        // Default href already points to the safe Releases page; let browser open it.
+        btn.href = (latestResolvedInfo && latestResolvedInfo.pageUrl) ? latestResolvedInfo.pageUrl : RELEASES_PAGE;
+      }
+    });
+  });
+
+  // ---------- Stars count (graceful fallback) ----------
+  fetch("https://api.github.com/repos/" + REPO)
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (d && typeof d.stargazers_count === "number" && d.stargazers_count > 0) {
+        var el = document.getElementById("ghStars");
+        var n = d.stargazers_count;
+        el.textContent = n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
+      }
+    })
+    .catch(function () {});
+
+  // ---------- Scroll progress & reveal ----------
+  var progress = document.getElementById("scroll-progress");
+  window.addEventListener("scroll", function () {
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + "%";
+  }, { passive: true });
+
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) {
+        e.target.classList.add("in-view");
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+  document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+
+  // ---------- Architecture fullscreen modal ----------
+  var modal = document.getElementById("archModal");
+  var mount = document.getElementById("modalSvgMount");
+  var hostSvg = document.querySelector("#archSvgHost svg");
+  document.getElementById("expandArchBtn").addEventListener("click", function () {
+    mount.innerHTML = "";
+    if (hostSvg) mount.appendChild(hostSvg.cloneNode(true));
+    modal.classList.add("open");
+    document.body.style.overflow = "hidden";
+    applyLang(currentLang);
+  });
+  function closeModal() {
+    modal.classList.remove("open");
+    document.body.style.overflow = "";
+  }
+  document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+  modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
+
+  // ---------- Copy code ----------
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 2000);
+  }
+  document.querySelectorAll("[data-copy-target]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = document.getElementById(btn.getAttribute("data-copy-target"));
+      if (!target) return;
+      var text = target.textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          showToast(currentLang === "zh" ? "已复制到剪贴板" : "Copied to clipboard");
+        }).catch(function () {});
+      }
+    });
+  });
+
+  applyLang(currentLang);
+})();
+</script>
+</body>
+</html>

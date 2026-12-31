@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">随声记</string>
+    <string name="channel_record_name">录音与转写状态</string>
+    <string name="channel_record_desc">后台离线录音时显示时长与控制按钮（默认不显示转写文字，保护隐私）</string>
+    <string name="notif_record_title">随声记正在本地离线录音</string>
+</resources>

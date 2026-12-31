@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 声波落入纸面：三道声波线 + 墨迹轨迹 -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#5EEAD4"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M32,46 L32,62 M41,36 L41,72" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.6"
+        android:strokeLineCap="round"
+        android:pathData="M50,29 L50,79" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#5EEAD4"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M59,38 L59,70 M68,46 L68,62" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:pathData="M42,80 C50,85 62,85 74,76" />
+</vector>

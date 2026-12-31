@@ -1,0 +1,38 @@
+# Android / Gradle build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+.cxx/
+externalNativeBuild/
+app/release/
+local.properties
+*.iml
+.idea/
+
+# Signing secrets (NEVER commit)
+keystore.properties
+*.jks
+*.keystore
+app/doc/*.jks
+app/doc/signing.properties
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local temporary scripts, test fixtures and scratch files (NEVER commit)
+temp/
+.workbuddy/
+
+# Local Rust toolchains, caches & build intermediates
+.toolchains/
+third_party/tinyasr-src/target/
+third_party/models-src/
+__pycache__/
+*.pyc
+
+# Release binaries are distributed via GitHub Releases, not committed to source tree
+dist/
+*.apk
+*.aab

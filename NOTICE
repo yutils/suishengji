@@ -1,0 +1,30 @@
+SuiShengJi (随声记)
+Copyright 2026 yutils (https://github.com/yutils/suishengji)
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+
+Third-party components and models bundled or linked in this project:
+
+1. TinyASR engine (C API / Rust core) and model weights (zh.tzf, en-es-it-pt.tzf, tinypar.tpar, tinylid.bin)
+   - Upstream: https://github.com/dkaraush/tinyasr and https://huggingface.co/TelegramMessenger/TinyASR
+   - Pinned commit: c2e03f26442ab2e4b9e14c3919a85eede2f86d84 (C ABI v10)
+   - License: Apache License 2.0 (officially relicensed from GPL-3.0 to Apache-2.0 on 2026-12-29)
+   - Full text: app/src/main/assets/legal/LICENSE_TINYASR_APACHE2.txt
+
+2. Silero VAD model (silero_vad.onnx)
+   - Upstream: https://github.com/snakers4/silero-vad
+   - License: MIT License
+   - Full text: app/src/main/assets/legal/LICENSE_SILERO_MIT.txt
+
+3. OpenCC character mapping dictionaries (STCharacters / TSCharacters)
+   - Upstream: https://github.com/BYVoid/OpenCC
+   - License: Apache License 2.0 (used only for client-side script conversion)
+
+4. ZXing Core (QR code generator)
+   - Upstream: https://github.com/zxing/zxing
+   - License: Apache License 2.0
+
+5. Training corpus attribution (per TinyASR upstream README)
+   "Models were trained primarily on YODAS v3 (ESPnet, CC BY 3.0), a corpus of Creative Commons-licensed YouTube audio;
+    see the dataset card for per-source attribution. Voice activity detection uses Silero VAD (MIT)."
+   - YODAS v3 dataset card: https://huggingface.co/datasets/espnet/yodas3
