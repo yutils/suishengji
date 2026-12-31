@@ -36,3 +36,6 @@ __pycache__/
 dist/
 *.apk
 *.aab
+
+# Local design board cache
+*.miora

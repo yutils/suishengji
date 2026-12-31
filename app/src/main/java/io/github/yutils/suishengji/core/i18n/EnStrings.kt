@@ -216,6 +216,8 @@ internal object EnStrings {
         "{0}次" to "{0}x",
         "未命名转写" to "Untitled Transcript",
         "收藏" to "Star",
+        "取消收藏" to "Unstar",
+        "更多操作" to "More options",
         "更多" to "More",
         "导出 / 分享" to "Export / Share",
         "重命名" to "Rename",
@@ -884,5 +886,8 @@ internal object EnStrings {
         "当前版本 v{0} · 手动检查 GitHub 新版本" to "Current v{0} · Check GitHub for a new release",
         "开源仓库（GitHub）" to "Open-source Repository (GitHub)",
         "版本 {0}（开源版）" to "Version {0} (Open Source)",
+        "移入回收站？" to "Move to Trash?",
+        "确定将这篇记录移入回收站吗？30 天内可在「全部记录 → 回收站」恢复。" to "Move this transcript to Trash? You can restore it within 30 days under All Records → Trash.",
+        "录制时间太短（需大于 2 秒），本次未保存" to "Recording too short (must exceed 2 seconds); nothing was saved",
     )
 }

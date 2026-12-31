@@ -43,6 +43,7 @@ fun AppTopBar(
     title: String,
     onBack: (() -> Unit)? = null,
     subtitle: String? = null,
+    titleMaxLines: Int = 1,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
@@ -63,7 +64,7 @@ fun AppTopBar(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    title, style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                    title, style = MaterialTheme.typography.titleLarge, maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold
                 )
                 if (subtitle != null) {

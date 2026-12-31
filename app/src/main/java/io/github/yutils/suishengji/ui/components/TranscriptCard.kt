@@ -33,6 +33,7 @@ fun TranscriptCard(
     onAction: ((String) -> Unit)? = null
 ) {
     val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    var menuOpen by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -42,7 +43,12 @@ fun TranscriptCard(
                 onClick = {
                     if (selectionMode && onToggleSelect != null) onToggleSelect() else onClick()
                 },
-                onLongClick = { if (onLongClick != null) onLongClick() }
+                onLongClick = {
+                    when {
+                        onLongClick != null -> onLongClick()
+                        onAction != null && !selectionMode -> menuOpen = true
+                    }
+                }
             ),
         shape = RoundedCornerShape(20.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f) else MaterialTheme.colorScheme.surface
@@ -86,7 +92,6 @@ fun TranscriptCard(
                     }
                 }
                 if (onAction != null && !selectionMode) {
-                    var menuOpen by remember { mutableStateOf(false) }
                     Box {
                         IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
                             Icon(AppIcons.MoreVert, contentDescription = L10n.t("更多"), modifier = Modifier.size(20.dp))

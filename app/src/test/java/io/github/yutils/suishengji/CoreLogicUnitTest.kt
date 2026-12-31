@@ -170,4 +170,16 @@ class CoreLogicUnitTest {
         assertTrue(!vr.isNewer("v0.0.1", "0.0.2"))
         assertTrue(!vr.isNewer("invalid-tag", "0.0.1"))
     }
+
+    @Test
+    fun liveShortRecordingDiscardBoundary() {
+        val rules = io.github.yutils.suishengji.engine.LiveRecordingRules
+        assertTrue(rules.shouldDiscard(0L))
+        assertTrue(rules.shouldDiscard(1200L))
+        assertTrue(rules.shouldDiscard(1999L))
+        // 用户规则为「小于等于 2 秒不保存」，因此正好 2000ms 也应丢弃
+        assertTrue(rules.shouldDiscard(2000L))
+        org.junit.Assert.assertFalse(rules.shouldDiscard(2001L))
+        org.junit.Assert.assertFalse(rules.shouldDiscard(5000L))
+    }
 }

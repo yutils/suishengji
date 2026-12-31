@@ -42,12 +42,7 @@ fun HistoryScreen(trashInitial: Boolean = false) {
     var selectionMode by remember { mutableStateOf(false) }
     val selectedIds = remember { mutableStateListOf<String>() }
 
-    var dialogRecord by remember { mutableStateOf<TranscriptRecord?>(null) }
-    var showExport by remember { mutableStateOf(false) }
-    var renameTarget by remember { mutableStateOf<TranscriptRecord?>(null) }
-    var renameText by remember { mutableStateOf("") }
-    var tagTarget by remember { mutableStateOf<TranscriptRecord?>(null) }
-    var tagText by remember { mutableStateOf("") }
+    val recordActions = rememberRecordActions()
     var showBatchTag by remember { mutableStateOf(false) }
     var batchTagText by remember { mutableStateOf("") }
 
@@ -198,18 +193,7 @@ fun HistoryScreen(trashInitial: Boolean = false) {
                             },
                             onClick = { nav.push("detail:${rec.id}") },
                             onStarToggle = { scope.launch { container.repo.updateFields(rec.id) { it.copy(isStarred = !it.isStarred) } } },
-                            onAction = { action ->
-                                when (action) {
-                                    "export" -> { dialogRecord = rec; showExport = true }
-                                    "rename" -> { renameTarget = rec; renameText = rec.title }
-                                    "tags" -> { tagTarget = rec; tagText = rec.tags }
-                                    "refine" -> {
-                                        container.coordinator.startRefineRecord(rec.id)
-                                        notify(L10n.t("已开始重新精修（可在文稿页查看进度）"))
-                                    }
-                                    "trash" -> scope.launch { container.repo.softDelete(listOf(rec.id)); notify(L10n.t("已移入回收站，30 天内可恢复")) }
-                                }
-                            }
+                            onAction = { action -> recordActions(rec, action) }
                         )
                     }
                 }
@@ -263,42 +247,6 @@ fun HistoryScreen(trashInitial: Boolean = false) {
                 }
             }
         }
-    }
-
-    if (showExport && dialogRecord != null) {
-        ExportOptionsDialog(record = dialogRecord!!, onDismiss = { showExport = false }, openPoster = { nav.push("poster:${dialogRecord!!.id}") })
-    }
-
-    if (renameTarget != null) {
-        AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = { Text(L10n.t("重命名记录")) },
-            text = { OutlinedTextField(value = renameText, onValueChange = { renameText = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                Button(onClick = {
-                    val t = renameTarget!!
-                    scope.launch { container.repo.updateFields(t.id) { it.copy(title = renameText.trim().ifBlank { t.title }) } }
-                    renameTarget = null
-                }) { Text(L10n.t("保存")) }
-            },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(L10n.t("取消")) } }
-        )
-    }
-
-    if (tagTarget != null) {
-        AlertDialog(
-            onDismissRequest = { tagTarget = null },
-            title = { Text(L10n.t("编辑标签（逗号分隔）")) },
-            text = { OutlinedTextField(value = tagText, onValueChange = { tagText = it }, placeholder = { Text(L10n.t("例如：客户A,季度会")) }, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                Button(onClick = {
-                    val t = tagTarget!!
-                    scope.launch { container.repo.updateFields(t.id) { it.copy(tags = tagText.trim()) } }
-                    tagTarget = null
-                }) { Text(L10n.t("保存")) }
-            },
-            dismissButton = { TextButton(onClick = { tagTarget = null }) { Text(L10n.t("取消")) } }
-        )
     }
 
     if (showBatchTag) {

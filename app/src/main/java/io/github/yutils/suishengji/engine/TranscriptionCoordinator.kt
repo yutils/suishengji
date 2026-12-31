@@ -821,9 +821,25 @@ class TranscriptionCoordinator(
                 val words = st.committedWords
                 val segs = SegmentBuilder.fromWords(words)
                 val firstText = SegmentText.render(segs).ifEmpty { WordJoiner.joinWords(words) }
-                val wav = File(wavPath)
-                val wavDur = WavFile.parseFormat(wav)?.durationMs ?: st.elapsedMs
-                val peaksJson = JSONArray(getPeaksSnapshot()).toString()
+            val wav = File(wavPath)
+            val wavDur = WavFile.parseFormat(wav)?.durationMs ?: st.elapsedMs
+            // 录制时长 <= 2 秒：丢弃本次录音，不入库并清理临时 WAV 文件，明确提示用户
+            if (LiveRecordingRules.shouldDiscard(wavDur)) {
+                draftCancelled.set(true)
+                runCatching { repo.deleteForever(listOf(sessionId)) }
+                runCatching {
+                    if (wav.canonicalPath.startsWith(appContext.filesDir.canonicalPath + File.separator) && wav.exists()) {
+                        wav.delete()
+                    }
+                }
+                val msg = L10n.t("录制时间太短（需大于 2 秒），本次未保存")
+                liveState.value = LiveUiState(phase = "IDLE", error = msg)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(appContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                }
+                return@launch
+            }
+            val peaksJson = JSONArray(getPeaksSnapshot()).toString()
                 var textFinal = firstText
                 var segsFinal = segs
                 if (settings.settings.value.autoApplyReplace) {
@@ -1023,8 +1039,11 @@ class TranscriptionCoordinator(
     }
 
     fun consumeLiveSessionUiReset() {
-        if (liveState.value.phase == "IDLE") return
-        liveState.value = LiveUiState(phase = "IDLE")
+        val p = liveState.value.phase
+        // 仅重置已结束/空闲状态的 UI（顺带清掉上次错误提示），绝不重置进行中的录音会话
+        if (p in setOf("IDLE", "SAVED", "ERROR")) {
+            liveState.value = LiveUiState(phase = "IDLE")
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1582,4 +1601,11 @@ class TranscriptionCoordinator(
         }
     }
 
+}
+
+/** 纯逻辑规则：实时录音时长 <= 2 秒不保存（按实际写入 WAV 的录音时长计算，不含暂停时间） */
+object LiveRecordingRules {
+    const val MIN_SAVE_DURATION_MS = 2_000L
+
+    fun shouldDiscard(durationMs: Long): Boolean = durationMs <= MIN_SAVE_DURATION_MS
 }

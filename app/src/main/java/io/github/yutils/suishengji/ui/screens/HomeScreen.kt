@@ -49,6 +49,7 @@ fun HomeScreen() {
     var scene by remember { mutableStateOf("general") }
     var recent by remember { mutableStateOf<List<TranscriptRecord>>(emptyList()) }
     var lexIconsHint by remember { mutableStateOf("") }
+    val recordActions = rememberRecordActions()
 
     LaunchedEffect(revision) {
         recent = container.repo.query(limit = 3)
@@ -303,7 +304,9 @@ fun HomeScreen() {
                     TranscriptCard(
                         record = r,
                         onClick = { nav.push("detail:${r.id}") },
-                        onStarToggle = { scope.launch { container.repo.updateFields(r.id) { it.copy(isStarred = !it.isStarred) } } }
+                        // 不传自定义 onLongClick，由 TranscriptCard 默认在长按弹出与记录页三点按钮相同的菜单
+                        onStarToggle = { scope.launch { container.repo.updateFields(r.id) { it.copy(isStarred = !it.isStarred) } } },
+                        onAction = { action -> recordActions(r, action) }
                     )
                 }
             }

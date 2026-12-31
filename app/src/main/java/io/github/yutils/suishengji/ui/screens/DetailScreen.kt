@@ -56,6 +56,7 @@ import io.github.yutils.suishengji.core.i18n.L10n
 @Composable
 fun DetailScreen(recordId: String, onBack: () -> Unit, onOpenPoster: (String) -> Unit) {
     val container = LocalContainer.current
+    val nav = LocalNavigator.current
     val notify = LocalNotifier.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -81,6 +82,8 @@ fun DetailScreen(recordId: String, onBack: () -> Unit, onOpenPoster: (String) ->
     var showExport by remember { mutableStateOf(false) }
     var showToolbox by remember { mutableStateOf(false) }
     var showRefineDialog by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var moreMenuOpen by remember { mutableStateOf(false) }
     var speakerTargetSeg by remember { mutableStateOf<Segment?>(null) }
     var editSegmentTarget by remember { mutableStateOf<Segment?>(null) }
     var editSegmentText by remember { mutableStateOf("") }
@@ -253,18 +256,49 @@ fun DetailScreen(recordId: String, onBack: () -> Unit, onOpenPoster: (String) ->
         AppTopBar(
             title = r.title,
             onBack = onBack,
+            titleMaxLines = 2,
             actions = {
-                IconButton(onClick = {
-                    scope.launch {
-                        val newStar = !r.isStarred
-                        container.repo.updateFields(r.id) { it.copy(isStarred = newStar) }
-                        notify(if (newStar) L10n.t("已加入收藏") else L10n.t("已取消收藏"))
+                Box {
+                    IconButton(onClick = { moreMenuOpen = true }) {
+                        Icon(AppIcons.MoreVert, contentDescription = L10n.t("更多操作"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }) {
-                    Icon(if (r.isStarred) AppIcons.StarFilled else AppIcons.Star, L10n.t("收藏整篇"), tint = if (r.isStarred) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    DropdownMenu(expanded = moreMenuOpen, onDismissRequest = { moreMenuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(L10n.t(if (r.isStarred) "取消收藏" else "收藏")) },
+                            leadingIcon = {
+                                Icon(
+                                    if (r.isStarred) AppIcons.StarFilled else AppIcons.Star,
+                                    contentDescription = null,
+                                    tint = if (r.isStarred) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            onClick = {
+                                moreMenuOpen = false
+                                scope.launch {
+                                    val newStar = !r.isStarred
+                                    container.repo.updateFields(r.id) { it.copy(isStarred = newStar) }
+                                    notify(if (newStar) L10n.t("已加入收藏") else L10n.t("已取消收藏"))
+                                }
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(L10n.t("导出与分享")) },
+                            leadingIcon = { Icon(AppIcons.Share, contentDescription = null) },
+                            onClick = { moreMenuOpen = false; showExport = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(L10n.t("生成金句海报")) },
+                            leadingIcon = { Icon(AppIcons.Sparkles, contentDescription = null) },
+                            onClick = { moreMenuOpen = false; onOpenPoster(r.id) }
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                        DropdownMenuItem(
+                            text = { Text(L10n.t("移入回收站"), color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(AppIcons.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = { moreMenuOpen = false; confirmDelete = true }
+                        )
+                    }
                 }
-                IconButton(onClick = { showExport = true }) { Icon(AppIcons.Share, L10n.t("导出与分享")) }
-                IconButton(onClick = { onOpenPoster(r.id) }) { Icon(AppIcons.Sparkles, L10n.t("生成金句海报")) }
             }
         )
 
@@ -637,6 +671,40 @@ fun DetailScreen(recordId: String, onBack: () -> Unit, onOpenPoster: (String) ->
 
     if (showExport) {
         ExportOptionsDialog(record = r, onDismiss = { showExport = false }, openPoster = { onOpenPoster(r.id) })
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(L10n.t("移入回收站？")) },
+            text = { Text(L10n.t("确定将这篇记录移入回收站吗？30 天内可在「全部记录 → 回收站」恢复。")) },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        confirmDelete = false
+                        // 先释放播放器并取消可能的精修任务，再移入 30 天回收站并退出详情页
+                        runCatching { player?.release() }
+                        player = null
+                        playerReady = false
+                        isPlaying = false
+                        container.coordinator.cancelRefine(r.id)
+                        scope.launch {
+                            container.repo.softDelete(listOf(r.id))
+                            if (container.coordinator.liveState.value.phase == "SAVED") {
+                                container.coordinator.consumeLiveSessionUiReset()
+                            }
+                            onBack()
+                            // 若详情来自实时转写已保存页（栈底还有 "live"），一并退出避免停在旧已保存页
+                            if (nav.pushed.lastOrNull() == "live") {
+                                nav.pop()
+                            }
+                            notify(L10n.t("已移入回收站，30 天内可恢复"))
+                        }
+                    }
+                ) { Text(L10n.t("移入回收站")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(L10n.t("取消")) } }
+        )
     }
     if (showToolbox) {
         ToolboxDialog(
