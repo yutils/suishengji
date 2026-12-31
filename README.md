@@ -17,8 +17,18 @@
 - **English README**：[README.en.md](README.en.md) ｜ **English Privacy Policy**：[PRIVACY_POLICY.en.md](docs/PRIVACY_POLICY.en.md)
 - **发布下载（APK）**：https://github.com/yutils/suishengji/releases
 
-![首页（中文）](docs/screenshots/home_zh.png) ![英文识别结果](docs/screenshots/detail_en_result.png)
-![分享与开源页](docs/screenshots/share.png) ![英文界面设置](docs/screenshots/settings_en.png)
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/home_zh.png" width="240" alt="中文首页"><br><sub><b>中文首页 · 一键切换识别语言</b></sub></td>
+    <td align="center"><img src="docs/screenshots/detail_en_result.png" width="240" alt="英文识别详情"><br><sub><b>词级波形回听 · 精修稿与分段</b></sub></td>
+    <td align="center"><img src="docs/screenshots/home_en.png" width="240" alt="英文首页"><br><sub><b>English 首页 · 双语界面切换</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/share.png" width="240" alt="分享与开源"><br><sub><b>分享与开源 · 无邀请码口令</b></sub></td>
+    <td align="center"><img src="docs/screenshots/settings_en.png" width="240" alt="英文设置页"><br><sub><b>偏好设置 · 模型与语言管理</b></sub></td>
+    <td align="center"><img src="docs/screenshots/poster_sample.png" width="240" alt="金句海报"><br><sub><b>1080×1440 金句海报本地生成</b></sub></td>
+  </tr>
+</table>
 
 ---
 

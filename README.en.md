@@ -25,8 +25,18 @@
 
 ## Screenshots
 
-![Home (Chinese)](docs/screenshots/home_zh.png) ![English result](docs/screenshots/detail_en_result.png)
-![Share & Open Source](docs/screenshots/share.png) ![English UI settings](docs/screenshots/settings_en.png)
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/home_zh.png" width="240" alt="Home in Chinese"><br><sub><b>Chinese Home · Instant Language Switch</b></sub></td>
+    <td align="center"><img src="docs/screenshots/detail_en_result.png" width="240" alt="Transcript detail"><br><sub><b>Waveform Player · Refined Segments</b></sub></td>
+    <td align="center"><img src="docs/screenshots/home_en.png" width="240" alt="Home in English"><br><sub><b>English UI · Bilingual Mode</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/share.png" width="240" alt="Share and open source"><br><sub><b>Share & Open Source · No Invite Codes</b></sub></td>
+    <td align="center"><img src="docs/screenshots/settings_en.png" width="240" alt="Settings"><br><sub><b>Preferences · Model & Locale Settings</b></sub></td>
+    <td align="center"><img src="docs/screenshots/poster_sample.png" width="240" alt="Quote poster"><br><sub><b>1080×1440 Quote Poster Rendered Locally</b></sub></td>
+  </tr>
+</table>
 
 ## Pure Offline Build vs Store Build
 
