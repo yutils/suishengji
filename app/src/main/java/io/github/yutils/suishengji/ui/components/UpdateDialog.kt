@@ -1,5 +1,7 @@
 package io.github.yutils.suishengji.ui.components
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,19 +10,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.unit.sp
 import io.github.yutils.suishengji.BuildConfig
 import io.github.yutils.suishengji.core.i18n.L10n
 import io.github.yutils.suishengji.core.update.AppReleaseInfo
 import io.github.yutils.suishengji.core.update.AppUpdateManager
 import io.github.yutils.suishengji.ui.theme.LocalContainer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -34,6 +38,21 @@ class AppUpdateController(
     private val manager: AppUpdateManager,
     private val scope: CoroutineScope
 ) {
+    companion object {
+        @Volatile private var sharedInstance: AppUpdateController? = null
+
+        /** Process-wide controller so downloads survive Activity recreation (fold/unfold, theme/language change). */
+        fun getShared(context: android.content.Context): AppUpdateController {
+            sharedInstance?.let { return it }
+            return synchronized(this) {
+                sharedInstance ?: AppUpdateController(
+                    AppUpdateManager(context.applicationContext),
+                    CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+                ).also { sharedInstance = it }
+            }
+        }
+    }
+
     var checkingManual by mutableStateOf(false)
         private set
 
@@ -58,7 +77,7 @@ class AppUpdateController(
     /** Error message title/body for structured display */
     var infoDialog by mutableStateOf<Pair<String, String>?>(null)
 
-    var needInstallPermission by mutableStateOf(false)
+    var downloadFailedDetail by mutableStateOf<String?>(null)
         private set
 
     private var downloadJob: Job? = null
@@ -79,7 +98,6 @@ class AppUpdateController(
             result.onSuccess { release ->
                 if (release != null) {
                     pendingRelease = release
-                    needInstallPermission = false
                 } else if (manual) {
                     infoDialog = Pair(
                         L10n.t("检查更新"),
@@ -89,10 +107,26 @@ class AppUpdateController(
             }.onFailure { e ->
                 if (manual) {
                     val detail = e.message ?: L10n.t("未知网络错误")
-                    infoDialog = Pair(
-                        L10n.t("当前网络无法访问 GitHub"),
-                        L10n.t("请检查网络连接、Wi-Fi/移动数据或代理设置是否正常，稍后重试。") + "\n\n" + L10n.t("错误详情：{0}", detail)
-                    )
+                    when {
+                        detail.contains("rate limit", ignoreCase = true) || detail.contains("频率超限") -> {
+                            infoDialog = Pair(
+                                L10n.t("GitHub 接口访问频率超限"),
+                                L10n.t("当前网络或代理出口 IP 的 GitHub 共享访问额度已用完，请稍后重试或切换网络/代理节点。") + "\n\n" + L10n.t("错误详情：{0}", detail)
+                            )
+                        }
+                        detail.contains("HTTP ") -> {
+                            infoDialog = Pair(
+                                L10n.t("检查更新失败"),
+                                L10n.t("GitHub 返回了异常状态，请稍后重试或前往 GitHub Releases 页面查看。") + "\n\n" + L10n.t("错误详情：{0}", detail)
+                            )
+                        }
+                        else -> {
+                            infoDialog = Pair(
+                                L10n.t("当前网络无法访问 GitHub"),
+                                L10n.t("请检查网络连接、Wi-Fi/移动数据或代理设置是否正常，稍后重试。") + "\n\n" + L10n.t("错误详情：{0}", detail)
+                            )
+                        }
+                    }
                 }
                 // 自动检查连接 GitHub 失败：静默处理，不弹任何提示
             }
@@ -104,8 +138,8 @@ class AppUpdateController(
             cancelDownload()
             return
         }
+        downloadFailedDetail = null
         pendingRelease = null
-        needInstallPermission = false
         readyApkFile = null
     }
 
@@ -113,7 +147,6 @@ class AppUpdateController(
         cancelRequested = true
         downloadJob?.cancel()
         downloading = false
-        needInstallPermission = false
         readyApkFile = null
     }
 
@@ -128,6 +161,7 @@ class AppUpdateController(
         }
         if (downloading) return
         cancelRequested = false
+        downloadFailedDetail = null
         downloading = true
         downloadProgress = 0f
         downloadedBytes = 0L
@@ -151,44 +185,41 @@ class AppUpdateController(
             } catch (t: Throwable) {
                 downloading = false
                 if (!cancelRequested) {
-                    pendingRelease = null
-                    infoDialog = Pair(
-                        L10n.t("下载安装包失败"),
-                        L10n.t("无法从 GitHub 下载新版本安装包，请检查网络或前往浏览器下载。") + "\n\n" + L10n.t("错误详情：{0}", t.message ?: "")
-                    )
+                    // Keep pendingRelease set so the download-failed dialog can offer retry / browser download
+                    downloadFailedDetail = t.message ?: L10n.t("未知网络错误")
                 }
             }
         }
     }
 
+    fun retryDownload() {
+        downloadFailedDetail = null
+        startUpdate()
+    }
+
+    fun openDownloadInBrowser() {
+        val release = pendingRelease
+        val url = release?.recommendedApk?.downloadUrl ?: release?.htmlUrl
+        downloadFailedDetail = null
+        pendingRelease = null
+        if (url != null) {
+            try {
+                manager.openUrlInBrowser(url)
+            } catch (_: Exception) {
+                infoDialog = Pair(L10n.t("无法打开浏览器"), url)
+            }
+        }
+    }
+
+    /** Launches system installer directly; no in-app unknown-app permission prompt or settings redirect. */
     fun tryInstallNow(file: File? = readyApkFile) {
         val targetFile = file ?: return
-        if (manager.canRequestInstall()) {
-            try {
-                manager.launchPackageInstaller(targetFile)
-                // Close dialogs; system package installer takes over
-                pendingRelease = null
-                needInstallPermission = false
-            } catch (e: Exception) {
-                infoDialog = Pair(L10n.t("无法启动系统安装器"), e.message ?: "")
-            }
-        } else {
-            needInstallPermission = true
-        }
-    }
-
-    fun openInstallSettings() {
         try {
-            manager.openInstallPermissionSettings()
+            manager.launchPackageInstaller(targetFile)
+            pendingRelease = null
+            downloadFailedDetail = null
         } catch (e: Exception) {
-            infoDialog = Pair(L10n.t("请手动开启安装权限"), L10n.t("请在系统设置中允许本应用安装未知来源应用。"))
-        }
-    }
-
-    fun onHostResume() {
-        // When user returns from system "Install unknown apps" settings, auto-continue installation if granted
-        if (needInstallPermission && readyApkFile != null && manager.canRequestInstall()) {
-            tryInstallNow(readyApkFile!!)
+            infoDialog = Pair(L10n.t("无法启动系统安装器"), e.message ?: "")
         }
     }
 }
@@ -196,24 +227,12 @@ class AppUpdateController(
 @Composable
 fun rememberAppUpdateController(): AppUpdateController {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    val controller = remember(context.applicationContext) { AppUpdateController(AppUpdateManager(context.applicationContext), scope) }
-    // Keep scope reference fresh
-    LaunchedEffect(scope, controller) { /* scope is stable across recompositions */ }
-    return controller
+    val appContext = context.applicationContext
+    return remember(appContext) { AppUpdateController.getShared(appContext) }
 }
 
 @Composable
 fun AppUpdateOverlay(controller: AppUpdateController) {
-    val lifecycleOwner: LifecycleOwner = LocalLifecycleOwner.current
-
-    DisposableEffect(lifecycleOwner, controller) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) controller.onHostResume()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     // 1) Manual checking progress dialog
     if (controller.checkingManual) {
@@ -275,21 +294,32 @@ fun AppUpdateOverlay(controller: AppUpdateController) {
                 )
             }
 
-            controller.needInstallPermission -> {
+            controller.downloadFailedDetail != null -> {
                 AlertDialog(
                     onDismissRequest = { controller.dismissPrompt() },
-                    title = { Text(L10n.t("需要安装应用权限"), fontWeight = FontWeight.Bold) },
+                    title = { Text(L10n.t("下载安装包失败"), fontWeight = FontWeight.Bold) },
                     text = {
-                        Text(
-                            L10n.t("Android 系统要求先允许「安装未知应用」才能升级。点击「去开启权限」，在系统页面中允许「随声记」，返回后自动继续安装。"),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Column {
+                            Text(
+                                L10n.t("已自动断点重试仍未能下完。可点击「重试」继续下载（已下载部分会保留续传），或用浏览器下载。"),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                L10n.t("错误详情：{0}", controller.downloadFailedDetail ?: ""),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     },
                     confirmButton = {
-                        Button(onClick = { controller.openInstallSettings() }) { Text(L10n.t("去开启权限")) }
+                        Button(onClick = { controller.retryDownload() }) { Text(L10n.t("重试")) }
                     },
                     dismissButton = {
-                        OutlinedButton(onClick = { controller.dismissPrompt() }) { Text(L10n.t("暂不升级")) }
+                        Row {
+                            TextButton(onClick = { controller.openDownloadInBrowser() }) { Text(L10n.t("浏览器下载")) }
+                            TextButton(onClick = { controller.dismissPrompt() }) { Text(L10n.t("取消")) }
+                        }
                     }
                 )
             }
@@ -299,7 +329,9 @@ fun AppUpdateOverlay(controller: AppUpdateController) {
                     onDismissRequest = { controller.dismissPrompt() },
                     title = { Text(L10n.t("发现新版本 {0}", release.displayVersion), fontWeight = FontWeight.Bold) },
                     text = {
-                        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        val notesScrollState = rememberScrollState()
+                        val notesText = if (release.notes.isBlank()) L10n.t("GitHub 已发布新版本，欢迎升级体验最新功能。") else release.notes.take(8000)
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Text(L10n.t("当前版本：v{0}", BuildConfig.VERSION_NAME), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             val asset = release.recommendedApk
                             if (asset != null && asset.sizeBytes > 0) {
@@ -308,10 +340,41 @@ fun AppUpdateOverlay(controller: AppUpdateController) {
                             Spacer(Modifier.height(10.dp))
                             Text(L10n.t("更新内容"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (release.notes.isBlank()) L10n.t("GitHub 已发布新版本，欢迎升级体验最新功能。") else release.notes.take(4000),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            // Fixed max-height viewport with its own vertical scrollbar (title above stays pinned)
+                            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 240.dp)
+                                        .verticalScroll(notesScrollState)
+                                        .padding(end = 10.dp)
+                                ) {
+                                    Text(notesText, style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp)
+                                }
+                                if (notesScrollState.maxValue > 0) {
+                                    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                    val thumbColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                    Canvas(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .fillMaxHeight()
+                                            .width(4.dp)
+                                    ) {
+                                        val h = size.height
+                                        val maxScroll = notesScrollState.maxValue.toFloat().coerceAtLeast(1f)
+                                        val ratio = (h / (h + maxScroll)).coerceIn(0.12f, 1f)
+                                        val thumbH = h * ratio
+                                        val top = (h - thumbH) * (notesScrollState.value / maxScroll).coerceIn(0f, 1f)
+                                        drawRoundRect(color = trackColor, size = Size(size.width, h), cornerRadius = CornerRadius(6f, 6f))
+                                        drawRoundRect(
+                                            color = thumbColor,
+                                            topLeft = Offset(0f, top),
+                                            size = Size(size.width, thumbH),
+                                            cornerRadius = CornerRadius(6f, 6f)
+                                        )
+                                    }
+                                }
+                            }
                             if (asset == null) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(L10n.t("该版本未附带 APK 安装包附件，点击「前往 GitHub 下载」将打开浏览器进入发布页面。"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

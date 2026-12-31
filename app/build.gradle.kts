@@ -1,5 +1,3 @@
-import java.text.SimpleDateFormat
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -32,7 +30,6 @@ android {
         ndk {
             abiFilters += setOf("arm64-v8a")
         }
-
         buildConfigField("String", "SHARE_DOWNLOAD_URL", "\"https://github.com/yutils/suishengji/releases\"")
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://github.com/yutils/suishengji/blob/main/docs/PRIVACY_POLICY.md\"")
         buildConfigField("String", "SUPPORT_EMAIL", "\"\"")
@@ -44,7 +41,20 @@ android {
         // 开源直发阶段不接入广告 SDK，仅保留接口开关，默认关闭
         buildConfigField("boolean", "ENABLE_ADS", "false")
     }
-
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("doc/yujingtest.jks")
+            storePassword = "123456"
+            keyAlias = "test"
+            keyPassword = "123456"
+        }
+        create("release") {
+            storeFile = file("doc/yujingtest.jks")
+            storePassword = "123456"
+            keyAlias = "test"
+            keyPassword = "123456"
+        }
+    }
     buildTypes {
         debug {
             isMinifyEnabled = false
@@ -53,19 +63,8 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            val localJks = file("doc/yujingtest.jks")
-            if (localJks.exists()) {
-                // 本地签名证书（*.jks 已在 .gitignore 中排除，不会提交到 GitHub）
-                signingConfig = signingConfigs.create("release-${project.name}").apply {
-                    storeFile = localJks
-                    storePassword = "123456"
-                    keyAlias = "test"
-                    keyPassword = "123456"
-                }
-            } else {
-                // 其他开发者 clone 仓库没有本地 jks 时，回退 debug 签名保证 Release 可直接编译
-                signingConfig = signingConfigs.getByName("debug")
-            }
+            // debug 与 release 统一使用 signingConfigs 中配置的证书（*.jks 已在 .gitignore 排除）
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     buildFeatures {
@@ -121,8 +120,7 @@ extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtensi
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            val sdf = SimpleDateFormat("yyyyMMddHHmm")
-            val apkName = "SuiShengJi_v${output.versionName.get()}_${sdf.format(System.currentTimeMillis())}_${variant.buildType}.apk"
+            val apkName = "SuiShengJi_v${output.versionName.get()}_${variant.buildType}.apk"
             (output as com.android.build.api.variant.impl.VariantOutputImpl).outputFileName = apkName
         }
     }

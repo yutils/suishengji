@@ -6,9 +6,10 @@
 > 3. **签名配置**：`release` 仅判断本机是否存在 `app/doc/yujingtest.jks`：存在则用该证书签名（参数 `storePassword=123456`、`keyAlias=test`、`keyPassword=123456`）；不存在（如其他开发者 clone 仓库）则回退 debug 签名保证可编译。`*.jks` 已被 `.gitignore` 排除，绝不提交 GitHub。
 > 4. **GitHub 自动升级**：
 >    - 发布约定：GitHub Release 的 **tag 为 `0.0.1`/`0.0.2`/`0.0.3` 等纯数字三段**，**Release 名称（name）为 `v0.0.1`/`v0.0.2`/`v0.0.3`**，Assets 附上签名 APK。
->    - 启动自动检查：首启隐私弹窗关闭后延迟约 3.5 秒后台请求一次 `https://api.github.com/repos/yutils/suishengji/releases?per_page=30`（过滤 draft/prerelease，按三段数字版本号比较取最高版本，兼容 tag 带/不带 `v`）。有新版本弹窗（含版本号、更新说明、大小、「立即更新」「暂不升级」按钮）；**无新版本或连接失败完全静默不弹窗**。
->    - 手动检查：「我的 → 关于 → 检查更新」手动触发，有 loading 态；无更新提示「当前已是最新版本（vX.Y.Z）」；失败弹窗标题明确提示**「当前网络无法访问 GitHub」**及排查建议。
->    - 下载安装：App 内流式下载（进度百分比、MB 显示、支持取消），完成后通过 FileProvider 调起系统安装器；Android 8+ 无「安装未知应用」权限时弹窗引导跳系统设置，开启返回后 `ON_RESUME` 自动继续安装；若 Release 无 APK 附件则引导打开浏览器下载。
+>    - 启动自动检查：首启隐私弹窗关闭后延迟约 3.5 秒后台检查 GitHub 最新正式版（优先走 `github.com/releases/latest` 302 获取正式版 tag——天然过滤 draft/prerelease 且不受 API 每小时 60 次限额限制，再从 `expanded_assets/{tag}` 解析 APK 附件/大小/SHA-256、从 `releases.atom` 提取更新说明；网页通道异常时回退 `api.github.com/repos/.../releases`）。有新版本弹窗（含版本号、更新说明、大小、「立即更新」「暂不升级」按钮）；**无新版本或连接失败完全静默不弹窗**。
+>    - 手动检查：「我的 → 关于 → 检查更新」手动触发，有 loading 态；无更新提示「当前已是最新版本（vX.Y.Z）」；网络不通时明确提示**「当前网络无法访问 GitHub」**及原因；若遇接口 403 限流则提示「GitHub 接口访问频率超限」。
+>    - 下载与安装：支持 HTTP Range 断点续传与断流自动重试（保留 `.part` 进度），完成后做 SHA-256 完整性校验再直接调起系统安装器（不预检/跳转申请未知应用权限）；下载失败提供「重试」与「浏览器下载」入口。更新控制器为进程级共享实例，折叠屏折叠/展开或切语言重建界面不会中断下载。
+>    - 下载安装：App 内流式下载（进度百分比、MB 显示、支持取消），完成后通过 FileProvider 直接调起系统安装器（不在 App 内预检或申请未知应用安装权限、不跳系统设置页，安装与权限确认由系统安装器原生处理，并对所有安装器组件预授权 URI 读取权限）；若 Release 无 APK 附件则引导打开浏览器下载。APK 文件名固定为 `SuiShengJi_v{versionName}_release.apk`（不带日期），debug 与 release 统一使用 `app/doc/yujingtest.jks` 签名。
 >    - 网络权限调整：为支持更新检查，主 Manifest 统一声明 `INTERNET` / `ACCESS_NETWORK_STATE` / `REQUEST_INSTALL_PACKAGES`（`pure` 不再移除 `INTERNET`），隐私政策中英文及内置全文已同步更新；核心识别仍 100% 离线。
 > 5. **临时文件管理**：所有临时脚本、测试服务器、mock 截图统一放在根目录 **`temp/`** 文件夹内（`.gitignore` 已排除 `temp/`），不进入版本库。
 > 6. **单一 Flavor 合并**：后续修订已彻底移除 `store` / `pure` 双 flavor（连同 `app/src/store`、`app/src/pure` 目录），`ENABLE_ADS=false` 与 `deepLinkScheme` 移入 `defaultConfig`。Gradle 构建任务统一为 `:app:assembleRelease`、`:app:bundleRelease`、`:app:testDebugUnitTest`；`BuildConfig.FLAVOR` 不再使用。下文历史草案中涉及双 flavor 的描述均以本条为准。
@@ -882,7 +883,7 @@ JNI C++ 细节要求：
 | `android.permission.INTERNET` | ✅ | ❌ **不声明** | store 版仅用于未来广告 SDK 联网拉取广告（核心识别永不联网） | pure 版在系统层面物理不可能联网 |
 | `android.permission.ACCESS_NETWORK_STATE` | ✅ | ❌ | 广告 SDK 判断网络连接 | 同上，仅 store |
 | `com.google.android.gms.permission.AD_ID` | ❌ 主动 `tools:node="remove"` | ❌ | 默认非个性化广告，不允许广告 SDK 获取广告 ID | 保护隐私，减少 Google Play 数据安全声明复杂度 |
-| 明确**不申请**的敏感权限 | `READ_CONTACTS`、`READ_PHONE_STATE`、`ACCESS_FINE_LOCATION`、`ACCESS_COARSE_LOCATION`、`READ_EXTERNAL_STORAGE`、`MANAGE_EXTERNAL_STORAGE`、`READ_MEDIA_AUDIO`、`QUERY_ALL_PACKAGES`、`SYSTEM_ALERT_WINDOW`、`WRITE_SETTINGS`、`PACKAGE_USAGE_STATS`、`REQUEST_INSTALL_PACKAGES`、`CAMERA` | 同左 | 全部通过 SAF、系统分享、原生 API 替代 | 在商店权限审核说明中主动列出「不申请清单」是加分项 |
+| 明确**不申请**的敏感权限 | `READ_CONTACTS`、`READ_PHONE_STATE`、`ACCESS_FINE_LOCATION`、`ACCESS_COARSE_LOCATION`、`READ_EXTERNAL_STORAGE`、`MANAGE_EXTERNAL_STORAGE`、`READ_MEDIA_AUDIO`、`QUERY_ALL_PACKAGES`、`SYSTEM_ALERT_WINDOW`、`WRITE_SETTINGS`、`PACKAGE_USAGE_STATS`、`CAMERA` | 同左 | 全部通过 SAF、系统分享、原生 API 替代 | 在商店权限审核说明中主动列出「不申请清单」是加分项 |
 
 ### 14.2 剪贴板与设备标识合规细节
 

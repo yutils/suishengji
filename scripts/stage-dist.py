@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stages the single-flavor release APK (custom timestamped name) and AAB into dist/ with clean names."""
+"""Stages the release APK (SuiShengJi_v{versionName}_release.apk) and AAB into dist/."""
 import glob, os, shutil
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))

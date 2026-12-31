@@ -54,8 +54,8 @@ speech-to-text, asr, offline-asr, android, chinese-asr, english-asr, tinyasr, zi
 3. **打包与上传附件**：
    - 执行 `bash scripts/build-release.sh`，脚本会先校验模型哈希、跑 JUnit 单测，再把最新 APK 收集到 `dist/` 并生成 `dist/SHA256SUMS.txt`。
    - 脚本只产出文件，**不会执行任何 git commit 或 git push**。
-   - 默认输出 APK 文件名格式为 `SuiShengJi_v{versionName}_{yyyyMMddHHmm}_release.apk`，脚本会将其整理复制到 `dist/`（同时生成 `SuiShengJi-release.aab` 与 `SHA256SUMS.txt`）。
-   - 将 **`dist/SuiShengJi_v..._release.apk`** 上传到 Release 的 **Assets**（建议只上传这一个 APK，App 内自动升级与官网下载按钮都会直接命中它），也可附上 `SHA256SUMS.txt`。
+   - 默认输出 APK 文件名固定为 `SuiShengJi_v{versionName}_release.apk`（不带时间戳，重复打包覆盖同名文件），脚本会将其整理复制到 `dist/`（同时生成 `SuiShengJi-release.aab` 与 `SHA256SUMS.txt`）。
+   - 将 **`dist/SuiShengJi_v0.0.1_release.apk`**（对应你发布的版本号）上传到 Release 的 **Assets**（建议只上传这一个 APK，App 内自动升级与官网下载按钮都会直接命中它），也可附上 `SHA256SUMS.txt`。
    - 如果用户手机安装的是旧签名包，覆盖安装前需确保签名一致（正式分发统一使用你自己的正式 keystore）。
 
 ## 五、GitHub Release 文案模板（首发 v0.0.1）
@@ -78,7 +78,7 @@ speech-to-text, asr, offline-asr, android, chinese-asr, english-asr, tinyasr, zi
 - 内置 GitHub Releases 自动升级检查（后台静默检查失败不打扰，手动检查失败明确提示网络原因）
 
 ### 下载与安装说明
-- 推荐下载 Assets 中的 **`SuiShengJi_v0.0.1_..._release.apk`**（标准包，约 83 MB，内置中英双模型，无广告）。
+- 推荐下载 Assets 中的 **`SuiShengJi_v0.0.1_release.apk`**（固定命名，约 83 MB，内置中英双模型，无广告）。
 - 本版本为单一构建变体：不接入广告 SDK，联网仅用于 GitHub 更新检查。包名为 `io.github.yutils.suishengji`。
 - **关于网络权限**：App 声明 `INTERNET` 权限仅用于检查 GitHub 新版本和下载安装包；语音识别、二遍精修、导出与海报均在本地离线完成，关闭网络权限后核心功能照常可用。
 - 最低系统要求：Android 8.0（API 26）及以上，ARM64（arm64-v8a）设备。

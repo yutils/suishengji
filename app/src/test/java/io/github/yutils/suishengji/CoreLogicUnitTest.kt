@@ -182,4 +182,97 @@ class CoreLogicUnitTest {
         org.junit.Assert.assertFalse(rules.shouldDiscard(2001L))
         org.junit.Assert.assertFalse(rules.shouldDiscard(5000L))
     }
+
+    @Test
+    fun githubWebExpandedAssetsParserExtractsApkSizeAndSha() {
+        val sha = "4b78793d648c21515707f050bec9ed213303cb7e4ec53927c02ff96cb697c590"
+        val html = """
+            <div>
+              <a href="/yutils/suishengji/releases/download/0.0.2/SuiShengJi_v0.0.1_202612311738_release.apk" rel="nofollow" class="wb-break-all">
+                <span class="text-bold">SuiShengJi_v0.0.1_202612311738_release.apk</span>
+              </a>
+              <span class="Truncate-text">sha256:$sha</span>
+              <span style="white-space: nowrap;" class="color-fg-muted text-right">83.5 MB</span>
+            </div>
+            <div>
+              <a href="/yutils/suishengji/archive/refs/tags/0.0.2.zip" rel="nofollow">Source code (zip)</a>
+              <span style="white-space: nowrap;">50 MB</span>
+            </div>
+            <div>
+              <a href="/yutils/suishengji/archive/refs/tags/0.0.2.tar.gz" rel="nofollow">Source code (tar.gz)</a>
+              <span style="white-space: nowrap;">40 MB</span>
+            </div>
+        """.trimIndent()
+        val parser = io.github.yutils.suishengji.core.update.ReleaseWebParser
+        val apks = parser.parseExpandedAssets(html, "https://github.com")
+        assertEquals(1, apks.size)
+        val apk = apks.first()
+        assertEquals("SuiShengJi_v0.0.1_202612311738_release.apk", apk.name)
+        assertEquals("https://github.com/yutils/suishengji/releases/download/0.0.2/SuiShengJi_v0.0.1_202612311738_release.apk", apk.downloadUrl)
+        assertEquals((83.5 * 1024.0 * 1024.0).toLong(), apk.sizeBytes)
+        assertEquals(sha, apk.sha256)
+    }
+
+    @Test
+    fun githubWebAtomParserMatchesTagAndStripsHtml() {
+        val xml = """<?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:github.com,2008:Repository/123/0.0.2</id>
+                <link rel="alternate" type="text/html" href="https://github.com/yutils/suishengji/releases/tag/0.0.2"/>
+                <title>版本0.0.2</title>
+                <content type="html">&lt;p&gt;&lt;strong&gt;修复&lt;/strong&gt;中文识别 &amp;amp; 界面问题&lt;/p&gt;&lt;p&gt;第二行说明&lt;/p&gt;</content>
+              </entry>
+              <entry>
+                <id>tag:github.com,2008:Repository/123/0.0.1</id>
+                <link rel="alternate" type="text/html" href="https://github.com/yutils/suishengji/releases/tag/0.0.1"/>
+                <title>v0.0.1</title>
+                <content type="html">OLD_VERSION_TEXT</content>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val parser = io.github.yutils.suishengji.core.update.ReleaseWebParser
+        val notes2 = parser.parseAtomNotes(xml, "0.0.2")
+        assertTrue(notes2.contains("修复中文识别 & 界面问题"))
+        assertTrue(notes2.contains("第二行说明"))
+        assertFalse(notes2.contains("<"))
+        assertFalse(notes2.contains("OLD_VERSION_TEXT"))
+        assertEquals("", parser.parseAtomNotes(xml, "9.9.9"))
+    }
+
+    @Test
+    fun downloadCompletionUsesExactHttpHeadersNotRoundedHtmlSize() {
+        val r = io.github.yutils.suishengji.core.update.DownloadStreamRules
+        val realFileBytes = 87_517_971L
+        // HTML displays rounded "83.5 MB" which becomes 87,556,096 when multiplied by 1024^2 (the exact cause of the 99% stall)
+        val roundedHtmlHint = 83.5 * 1024.0 * 1024.0
+        assertEquals(87_556_096L, roundedHtmlHint.toLong())
+
+        // 1) Full download 200 OK: total must be exact Content-Length, not hint
+        val total200 = r.resolveTotalBytes(-1L, realFileBytes, 0L, false, roundedHtmlHint.toLong())
+        assertEquals(realFileBytes, total200)
+        assertTrue(r.isSessionComplete(realFileBytes, realFileBytes))
+        // Even though dest.length() < roundedHtmlHint, session must be considered complete:
+        assertTrue(r.isSessionComplete(realFileBytes, total200))
+
+        // 2) Resume 206 Partial Content: Content-Range exact total + Content-Length of remaining part
+        val resumed = 50_000_000L
+        assertEquals(realFileBytes, r.parseContentRangeTotal("bytes 50000000-87517970/87517971"))
+        val total206 = r.resolveTotalBytes(
+            r.parseContentRangeTotal("bytes 50000000-87517970/87517971"),
+            realFileBytes - resumed, resumed, true, roundedHtmlHint.toLong()
+        )
+        assertEquals(realFileBytes, total206)
+        assertTrue(r.isSessionComplete(realFileBytes - resumed, realFileBytes - resumed))
+
+        // 3) HTTP 416 when local .part is already the exact server size -> complete locally, verify via SHA-256
+        val total416 = r.parseContentRangeTotal("bytes */87517971")
+        assertEquals(realFileBytes, total416)
+        assertTrue(r.is416LocalComplete(realFileBytes, total416))
+        assertFalse(r.is416LocalComplete(realFileBytes - 100, total416))
+
+        // 4) Genuine interrupted stream (fewer bytes read than Content-Length) must still be detected
+        assertFalse(r.isSessionComplete(realFileBytes - 4096, realFileBytes))
+        assertTrue(r.isSessionComplete(12345L, -1L)) // chunked EOF
+    }
 }
