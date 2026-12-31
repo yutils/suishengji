@@ -97,7 +97,7 @@ bash scripts/build-release.sh
 ```
 On Windows use `gradlew.bat` instead of `./gradlew`.
 
-For a **production release signature**, run `bash scripts/create-keystore.sh your-release.jks` and keep the generated keystore backed up securely offline. Never commit `keystore.properties` or `*.jks`.
+**Release signing rule**: if `app/doc/yujingtest.jks` exists locally, Release builds sign with it (store/key password `123456`, alias `test`). If the file does not exist (e.g. after a fresh clone), Release automatically falls back to debug signing so anyone can build out of the box. `*.jks` is git-ignored and never committed.
 
 To recompile `libtinyasr.a` from the pinned Rust source yourself, install Rust with `aarch64-linux-android` target and run `bash scripts/build-engine.sh`.
 

@@ -158,14 +158,14 @@ Windows 下可运行 `gradlew.bat`，或在 PowerShell/Git Bash 中执行 `./gra
 | 广告接口 | 当前开源阶段 `ENABLE_ADS=false`，不展示广告 | `ENABLE_ADS=false`，零广告位展示 |
 | 当前定位 | 预留未来商店分发形态（当前同样无广告） | 当前 GitHub 开源直发推荐包（无广告） |
 
-### 正式签名（上架必做）
+### Release 签名规则
 
-仓库中的 Release 默认使用本机 Debug 证书签名仅为方便直接安装调试，**不能用于商店上架**。生成你自己的正式签名密钥（请务必将 keystore 离线备份，不要提交到公开 Git 仓库）：
+`app/build.gradle.kts` 中的规则非常直接，只看本机有没有 `app/doc/yujingtest.jks`：
 
-```bash
-bash scripts/create-keystore.sh your-name-release.jks
-```
-脚本会在根目录生成 `keystore.properties`（已被 `.gitignore` 忽略），重新执行 `scripts/build-release.sh` 即自动使用正式签名打包。
+- **存在 `app/doc/yujingtest.jks`**：自动使用该证书签名（`storePassword=123456`、`keyAlias=test`、`keyPassword=123456`）。
+- **不存在该文件**（例如其他开发者刚 clone 仓库）：自动回退使用 `debug` 签名，保证任何人都能直接编译出可安装的 Release 包。
+
+`*.jks` 与 `app/doc/*.jks` 已在 `.gitignore` 中排除，证书文件不会被提交到 GitHub。若未来要换正式证书，放入 `app/doc/` 后修改 `app/build.gradle.kts` 里 `localJks` 的文件名与密码参数即可。
 
 如需从 Rust 源码重新交叉编译 `libtinyasr.a`（例如修改引擎行为或升级 TinyASR commit）：安装 Rust + `aarch64-linux-android` target 后执行 `bash scripts/build-engine.sh`。
 

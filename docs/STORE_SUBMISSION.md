@@ -14,7 +14,7 @@
 | `PRIVACY_POLICY_URL` | `https://github.com/soundtrace-official/soundtrace/blob/main/docs/PRIVACY_POLICY.md` | 公网可直接 HTTPS 访问的隐私政策地址（也填入各商店后台「隐私政策链接」栏位） |
 | `SUPPORT_EMAIL` | `support@soundtrace.example`（占位域 `.example`） | 你的真实客服邮箱（商店开发者联系方式也建议保持一致） |
 | `BEIAN_NUMBER` | `""`（空，显示开发构建提示） | 工信部 APP 备案号，如 `京ICP备2026XXXXXX号-1A`（填入后 App「关于」页自动展示并可点击跳工信部查询页） |
-| 签名配置 `keystore.properties` | 不存在时回退 debug 签名（**仅供测试**） | 正式 RSA 密钥库配置（用 `scripts/create-keystore.sh` 一键生成并离线备份） |
+| 签名配置（`app/doc/yujingtest.jks`） | 本机存在 `app/doc/yujingtest.jks` 时签名，否则回退 debug 签名（**仅供测试**） | 正式上架前请将正式 keystore 放到 `app/doc/` 并更新 `app/build.gradle.kts` 中的 `localJks` 路径与密码（离线备份，勿提交 Git） |
 
 > **隐私政策公网托管建议**：国内商店对境外链接访问稳定性有要求。把 `docs/PRIVACY_POLICY.md`、`docs/USER_AGREEMENT.md` 转成静态 HTML，放到你自己已完成 ICP 备案的域名或国内对象存储/CDN 静态网站上。
 

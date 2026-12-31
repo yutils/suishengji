@@ -3,7 +3,7 @@
 > **【v0.0.1 开源分发修订基线（当前最高优先级，2026-12-31）】**
 > 1. **纯开源免费路线**：暂不上架国内应用商店、暂不办理 APP 备案与软著、暂不接入广告投放（两个 flavor 的 `ENABLE_ADS` 默认均为 `false`）。「我的 → 关于」页**不再显示「上架与备案提示」卡片**（其内的开源仓库链接与反馈功能移到关于页列表与「GitHub 反馈」按钮）。
 > 2. **版本号规则**：`versionName` 由 `versionCode` 自动生成：`major = code / 100`、`minor = (code / 10) % 10`、`patch = code % 10`（如 code=12→0.1.2、206→2.0.6、1234→12.3.4）。
-> 3. **签名配置**：`release` 优先用根目录 `keystore.properties`；否则本机存在 `app/doc/yujingtest.jks` 时使用该证书（参数 `storePassword=123456`、`keyAlias=test`、`keyPassword=123456`）；其他开发者无此文件时回退 debug 签名保证可编译。`*.jks` 已被 `.gitignore` 排除，绝不提交 GitHub。
+> 3. **签名配置**：`release` 仅判断本机是否存在 `app/doc/yujingtest.jks`：存在则用该证书签名（参数 `storePassword=123456`、`keyAlias=test`、`keyPassword=123456`）；不存在（如其他开发者 clone 仓库）则回退 debug 签名保证可编译。`*.jks` 已被 `.gitignore` 排除，绝不提交 GitHub。
 > 4. **GitHub 自动升级**：
 >    - 发布约定：GitHub Release 的 **tag 为 `0.0.1`/`0.0.2`/`0.0.3` 等纯数字三段**，**Release 名称（name）为 `v0.0.1`/`v0.0.2`/`v0.0.3`**，Assets 附上签名 APK。
 >    - 启动自动检查：首启隐私弹窗关闭后延迟约 3.5 秒后台请求一次 `https://api.github.com/repos/yutils/suishengji/releases?per_page=30`（过滤 draft/prerelease，按三段数字版本号比较取最高版本，兼容 tag 带/不带 `v`）。有新版本弹窗（含版本号、更新说明、大小、「立即更新」「暂不升级」按钮）；**无新版本或连接失败完全静默不弹窗**。

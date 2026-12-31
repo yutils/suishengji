@@ -1,15 +1,8 @@
 import java.text.SimpleDateFormat
-import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
-}
-
-val keystorePropsFile = rootProject.file("keystore.properties")
-val hasReleaseKey = keystorePropsFile.exists()
-val keystoreProps = Properties().apply {
-    if (hasReleaseKey) keystorePropsFile.inputStream().use { load(it) }
 }
 
 android {
@@ -74,28 +67,17 @@ android {
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             val localJks = file("doc/yujingtest.jks")
-            when {
-                hasReleaseKey -> {
-                    signingConfig = signingConfigs.create("release-${project.name}").apply {
-                        storeFile = file(keystoreProps.getProperty("storeFile"))
-                        storePassword = keystoreProps.getProperty("storePassword")
-                        keyAlias = keystoreProps.getProperty("keyAlias")
-                        keyPassword = keystoreProps.getProperty("keyPassword")
-                    }
+            if (localJks.exists()) {
+                // 本地签名证书（*.jks 已在 .gitignore 中排除，不会提交到 GitHub）
+                signingConfig = signingConfigs.create("release-${project.name}").apply {
+                    storeFile = localJks
+                    storePassword = "123456"
+                    keyAlias = "test"
+                    keyPassword = "123456"
                 }
-                localJks.exists() -> {
-                    // 本地签名证书（.jks 已在 .gitignore 中排除，不会提交到 GitHub）
-                    signingConfig = signingConfigs.create("release-${project.name}").apply {
-                        storeFile = file("doc/yujingtest.jks")
-                        storePassword = "123456"
-                        keyAlias = "test"
-                        keyPassword = "123456"
-                    }
-                }
-                else -> {
-                    // 其他开发者 clone 仓库没有本地 jks 时，回退 debug 签名保证 Release 可直接编译
-                    signingConfig = signingConfigs.getByName("debug")
-                }
+            } else {
+                // 其他开发者 clone 仓库没有本地 jks 时，回退 debug 签名保证 Release 可直接编译
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
     }

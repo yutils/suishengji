@@ -99,7 +99,7 @@ git commit -m "Release v0.0.2"
 git push origin main
 ```
 
-> 注意：本机签名证书 `app/doc/yujingtest.jks`、`keystore.properties` 和临时目录 `temp/` 均已在 `.gitignore` 中排除，不会被提交。其他开发者 clone 仓库后没有本地 `jks` 时，Release 构建会自动回退 debug 签名以保证可编译。
+> 注意：本机签名证书 `app/doc/yujingtest.jks` 和临时目录 `temp/` 均已在 `.gitignore` 中排除，不会被提交。Release 签名只读取 `app/doc/yujingtest.jks`；其他开发者 clone 仓库后没有这个 `jks` 文件时，Release 构建会自动回退 debug 签名以保证可编译。
 
 ## 七、未来渠道扩展（暂缓事项）
 
